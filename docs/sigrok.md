@@ -35,10 +35,13 @@ GitHub test workflow runs the default part on every push (job `sigrok`,
 ## Results
 
 Decoders of the libsigrokdecode 0.5.3 release, `sigrok-cli` 0.7.2 *(RTL
-simulation)*:
+simulation)*. The eight held-out protocols (`avr_pdi`, `em4305`, `iec`,
+`microwire_93c46`, `sda2506`, `stepper_motor`, `swim`, `tdm_audio`) are judged
+here too ([heldout/RESULTS.md](heldout/RESULTS.md)).
 
 | Scenario | sigrok decoder(s) | Values checked | Content and no errors | Damaged trace |
 |---|---|---|---|---|
+| avr_pdi | avr_pdi | 13 | PASS | 9/9 fail |
 | can_arbitration | can | 13 | PASS | 9/9 fail |
 | can_b_arbitration | can | 17 | PASS | 9/9 fail |
 | can_b_receive | can | 46 | PASS | 9/9 fail |
@@ -51,6 +54,7 @@ simulation)*:
 | dht22 | am230x | 9 | PASS | 9/9 fail |
 | dmx512_16ch | uart | 60 | PASS | 9/9 fail |
 | dmx512_512ch | uart | 516 | PASS | 9/9 fail |
+| em4305 | em4305 | 103 | PASS | 1/9 fail |
 | i2c_eeprom_1000k | i2c | 24 | PASS | 8/9 fail |
 | i2c_eeprom_100k_stretch | i2c | 25 | PASS | 9/9 fail |
 | i2c_eeprom_400k | i2c | 25 | PASS | 9/9 fail |
@@ -58,11 +62,13 @@ simulation)*:
 | i2c_target_400k | i2c | 15 | PASS | 6/9 fail |
 | i2s_rx | i2s | 24 | PASS | 9/9 fail |
 | i2s_tx | i2s | 24 | PASS | 9/9 fail |
+| iec | iec | 78 | PASS | 6/9 fail |
 | ir_nec | ir_nec | 3 | PASS | 8/9 fail |
 | jtag_1000k | jtag | 12 | PASS | 9/9 fail |
 | jtag_5000k | jtag | 12 | PASS | 9/9 fail |
 | lin_master | uart | 32 | PASS | 9/9 fail |
 | mdio | mdio | 6 | PASS | 9/9 fail |
+| microwire_93c46 | microwire+eeprom93xx | 33 | PASS | 9/9 fail |
 | midi | uart+midi | 10 | PASS | 9/9 fail |
 | modbus_rtu | uart+modbus | 32 | PASS | 9/9 fail |
 | onewire_read_rom | onewire_link+onewire_network | 4 | PASS | 9/9 fail |
@@ -70,6 +76,7 @@ simulation)*:
 | ps2_host | ps2 | 0 | SKIP | - |
 | sbus_encode | uart | 50 | PASS | 9/9 fail |
 | sd_spi | spi+sdcard_spi | 10 | PASS | 1/9 fail |
+| sda2506 | sda2506 | 37 | PASS | 7/9 fail |
 | smbus_pec | i2c | 19 | PASS | 7/9 fail |
 | spdif_receive_48k | spdif | 61 | PASS | 9/9 fail |
 | spdif_receive_96k | spdif | 61 | PASS | 9/9 fail |
@@ -82,8 +89,11 @@ simulation)*:
 | spi_ram_mode3_5000k | spi | 36 | PASS | 9/9 fail |
 | spi_target_mode0 | spi | 18 | PASS | 9/9 fail |
 | spi_target_mode3 | spi | 18 | PASS | 9/9 fail |
+| stepper_motor | stepper_motor | 128 | PASS | 9/9 fail |
 | swd_1000k | swd | 34 | PASS | 6/9 fail |
 | swd_5000k | swd | 31 | PASS | 3/9 fail |
+| swim | swim | 27 | PASS | 9/9 fail |
+| tdm_audio | tdm_audio | 32 | PASS | 9/9 fail |
 | uart_1000000 | uart | 68 | PASS | 9/9 fail |
 | uart_115200 | uart | 16 | PASS | 9/9 fail |
 | uart_3000000 | uart | 90 | PASS | 9/9 fail |
@@ -99,7 +109,7 @@ simulation)*:
 | wiegand_in | wiegand | 26 | PASS | 9/9 fail |
 | ws2812_chain | rgb_led_ws281x | 4 | PASS | 9/9 fail |
 
-58 of 58 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
+66 of 66 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
 
 ## What the decoders found
 
@@ -130,7 +140,12 @@ cause was one of these, and each is handled as stated:
   edge as a pulse width and uses the first subframe to find the clock;
   `usb_power_delivery` ends a packet after 1 ms of idle line; `sdcard_spi`
   files ordinary command fields under its bit-warnings class (accepted only
-  if no text in it reports a problem).
+  if no text in it reports a problem); `sda2506` waits
+  int(2.5 * 1e6 / samplerate) samples before it reads data, 2.5 us only at
+  1 MHz, so that trace is judged at 1 MHz; `swim` reads the sample rate in
+  `start()`, before the vcd input provides it, so that trace is converted to
+  a sigrok session file first; `em4305` decodes only 50- and 57-bit commands
+  into fields and counts trailing 1 bits only at the next field stop.
 
 The upstream decoders (libsigrokdecode git) fix several of these; running
 them is a planned follow-up.
