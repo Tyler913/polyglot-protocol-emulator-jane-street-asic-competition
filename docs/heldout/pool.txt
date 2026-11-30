@@ -1,0 +1,30 @@
+# Held-out protocol pool, fixed 2026-11-30 before the RTL freeze and the draw.
+# Source: the pin-level decoders of libsigrokdecode 0.5.3 (Ubuntu 24.04 package
+# libsigrokdecode4 0.5.3-4build3), filtered by the rules in README.md.
+# number | sigrok decoder | protocol (decoder's own description)
+1  | ac97           | AC'97: audio and modem control for PC systems
+2  | aud            | Renesas/Hitachi Advanced User Debugger (AUD)
+3  | avr_pdi        | Atmel ATxmega Program and Debug Interface (PDI)
+4  | dcf77          | DCF77 European longwave time signal (demodulated time code)
+5  | dsi            | Digital Serial Interface (DSI) lighting protocol
+6  | em4100         | EM4100 100-150 kHz RFID
+7  | em4305         | EM4205/EM4305 100-150 kHz RFID
+8  | flexray        | FlexRay automotive network
+9  | ieee488        | IEEE-488 General Purpose Interface Bus (GPIB/HPIB)
+10 | iec            | Commodore serial IEEE-488 (IEC) bus
+11 | ir_rc6         | RC-6 infrared remote control
+12 | lpc            | Low Pin Count (PC mainboard bus)
+13 | maple_bus      | SEGA Dreamcast Maple bus
+14 | mcs48          | Intel MCS-48 external memory access
+15 | microwire      | Microwire 3-wire serial bus
+16 | qi             | Qi wireless charger protocol (receiver to transmitter)
+17 | rc_encode      | PT2262/HX2262/SC5262 remote control encoder
+18 | sda2506        | Siemens SDA 2506-5 serial 1-Kbit EEPROM
+19 | sdcard_sd      | Secure Digital card, SD mode
+20 | seven_segment  | 7-segment display
+21 | st7735         | Sitronix ST7735 TFT controller
+22 | stepper_motor  | Stepper motor step/dir
+23 | swim           | STM8 Single Wire Interface Module (SWIM)
+24 | t55xx          | T55xx 100-150 kHz RFID
+25 | tdm_audio      | TDM multi-channel audio
+26 | tlc5620        | Texas Instruments TLC5620 8-bit quad DAC
