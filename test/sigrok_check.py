@@ -67,8 +67,18 @@ class Judge:
             opts = [d["id"]] + [f"{k}={v}" for k, v in d.items() if k != "id"]
             stack.append(":".join(opts))
         inp = "vcd" if spec.get("downsample", 1) == 1 else f"vcd:downsample={spec['downsample']}"
-        cmd = [self.cli, "-I", inp, "-i", str(vcd), "-P", ",".join(stack), "-A", ann,
-               "--protocol-decoder-samplenum"]
+        if spec.get("via_sr"):
+            # Some decoders (swim) read the sample rate in start(), which the
+            # vcd input delivers only later: convert to a sigrok session file
+            # first, which carries the sample rate up front.
+            sr = Path(str(vcd) + ".sr")
+            if not sr.exists() or sr.stat().st_mtime < Path(vcd).stat().st_mtime:
+                subprocess.run([self.cli, "-I", inp, "-i", str(vcd), "-o", str(sr)], check=True,
+                               capture_output=True)
+            src = ["-i", str(sr)]
+        else:
+            src = ["-I", inp, "-i", str(vcd)]
+        cmd = [self.cli] + src + ["-P", ",".join(stack), "-A", ann, "--protocol-decoder-samplenum"]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if "Traceback" in r.stderr:
             raise RuntimeError(f"decoder raised: {r.stderr.strip().splitlines()[-1]}")
@@ -210,6 +220,7 @@ def main():
                 except RuntimeError:
                     caught += 1
                 dmg.unlink()
+                Path(str(dmg) + ".sr").unlink(missing_ok=True)
         if tried:
             neg = f"{caught}/{tried} fail" if caught else "PASSES (judge blind)"
         ok = not fails and neg != "PASSES (judge blind)"

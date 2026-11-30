@@ -16,7 +16,7 @@ gives:
 | 15 | Microwire | microwire | likely | **pass**: controller of a 93C46 x16 EEPROM (EWEN, WRITE with busy/ready polling, sequential READ, ERASE, EWDS); every edge on the timed GPIO; sigrok microwire + eeprom93xx read all 26 fields and 7 status checks | 0.22 |
 | 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | **pass**: controller (erase + write, readout, erase only, 10 ms programming); device model from the Siemens data sheet and sigrok sda2506 read all 9 commands and 4 data bytes | 0.25 |
 | 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
-| 23 | STM8 SWIM | swim | likely | pending | |
+| 23 | STM8 SWIM | swim | likely | **pass**: host (activation, sync, WOTF, SRST, ROTF) at low speed; target model from UM0470 and sigrok swim read the enter sequence, both sync frames and all 27 commands, counts, addresses and bytes | 0.06 |
 | 25 | TDM audio | tdm_audio | likely | **pass**: clock master and transmitter, 4 x 16-bit slots at 48 kHz (DSP mode A); receiver model and sigrok tdm_audio read all 32 samples of 8 frames | 0.05 |
 
 Work started after this commit (09:01 UTC). Hours: wall clock from the first line of the model to the first passing run. For each protocol: the peer model (from the
@@ -63,4 +63,15 @@ so this trace is judged at 1 MHz. Nothing in the chip was missing.
 mode 0, LSB first, 12-bit frames with even parity and two stop bits) on an
 open-drain data pin, so the device can answer on the same pin; C finds the
 answer's start bit after the guard time by clocking single idle bits.
+Nothing in the chip was missing.
+
+**#23 STM8 SWIM** (`sw/examples/swim`, 941 bytes; `test/test_swim.py`;
+model `test/lib/swim.py`, ST UM0470). The host's pulse-width bits are
+timed-GPIO pulses on an open-drain pin (13 or 125 cycles low in a 138-cycle
+slot); the target's bits are read with the edge capture unit (falling edge
+stamped, line sampled 1 us later). The first try sent each activation pulse
+low half first; UM0470's figure and the decoder have the high half first
+(rising edges one period apart), fixed in the firmware. sigrok's swim
+decoder reads the sample rate in `start()`, which the VCD input delivers
+later, so the trace is converted to a sigrok session file before decoding.
 Nothing in the chip was missing.
