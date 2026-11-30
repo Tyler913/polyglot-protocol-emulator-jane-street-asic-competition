@@ -13,7 +13,7 @@ gives:
 | 3 | Atmel ATxmega PDI | avr_pdi | likely | pending | |
 | 7 | EM4205/EM4305 RFID | em4305 | likely | pending | |
 | 10 | Commodore serial IEC bus | iec | likely | pending | |
-| 15 | Microwire | microwire | likely | pending | |
+| 15 | Microwire | microwire | likely | **pass**: controller of a 93C46 x16 EEPROM (EWEN, WRITE with busy/ready polling, sequential READ, ERASE, EWDS); every edge on the timed GPIO; sigrok microwire + eeprom93xx read all 26 fields and 7 status checks | 0.22 |
 | 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | pending | |
 | 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
 | 23 | STM8 SWIM | swim | likely | pending | |
@@ -32,3 +32,14 @@ None.
 model `test/lib/stepdir.py`). Every STEP and DIR edge is a timed-GPIO event, so
 the step intervals are exact whatever the C code does; the profile ramps the
 period from 50 us to 10 us and back. Nothing in the chip was missing.
+
+**#15 Microwire** (`sw/examples/microwire`, 790 bytes; `test/test_microwire.py`;
+model `test/lib/microwire.py`, 93C46 data sheet). The engines sample their RX
+at most 7 cycles after a clock edge, but a 93C46 changes DO up to 400 ns
+after the rising SK edge and is read before the falling one, so this
+controller is written with the timed GPIO (CS, SK, DI) and a GPIO read of DO
+500 ns after each rising edge. Two firmware mistakes on the way, both found
+by the chip's LATE flag: two changes scheduled for the same cycle (the queue
+applies one event per cycle; they belong in one `pins_out_at`), and too
+little lead between reading DO and queueing the next bit. Nothing in the
+chip was missing.

@@ -95,7 +95,7 @@ class Eeprom93C46:
                         else:
                             self.log.append(("ignored", op, addr))
                     state = "idle"
-                    self._set_do(1)
+                    cocotb.start_soon(self._do_later(1))   # DO released (high impedance)
                 sk = nsk
                 continue
             if nsk != sk:
@@ -144,8 +144,7 @@ class Eeprom93C46:
 
     async def _ready_later(self, ns):
         await Timer(ns, unit="ns")
-        if bit(self.dut.uo_out, self.cs):
-            self._set_do(1)
+        self._set_do(1)                         # ready (or released, if CS fell meanwhile)
 
     def _word_bits(self, a):
         return [(self.mem[a] >> (15 - i)) & 1 for i in range(16)]
