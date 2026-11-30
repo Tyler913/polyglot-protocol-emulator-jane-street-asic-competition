@@ -18,7 +18,7 @@ mkdir -p "$OUT"
 
 DEFAULT=test_uart,test_spi,test_i2c,test_smbus,test_sd_spi,test_dmx512,test_onewire,test_ws2812,test_mdio,\
 test_can,test_jtag,test_swd,test_ps2,test_usb_hid,test_usb_host,test_usb_pd,test_spdif,test_framing,test_stepper,test_microwire,test_tdm,test_pdi
-SLOW=test_sda2506,test_swim,test_iec,test_sbus,test_crsf,test_cec,test_dali,test_lin,test_modbus,test_dht22,test_gpio_protocols,test_ir_nec,test_onewire_slave
+SLOW=test_sda2506,test_swim,test_iec,test_em4305,test_sbus,test_crsf,test_cec,test_dali,test_lin,test_modbus,test_dht22,test_gpio_protocols,test_ir_nec,test_onewire_slave
 
 PINREC="$OUT" make -B COCOTB_TEST_MODULES=$DEFAULT
 if [ "$EXTENDED" = yes ]; then

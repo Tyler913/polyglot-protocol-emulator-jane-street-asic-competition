@@ -23,7 +23,8 @@ Manchester; here a 0 is low then high and a 1 high then low, the line
 idling high (the model's convention for the demodulator output).
 
 The field is seen as the reader's antenna drive (one uo pin): a field stop
-is an absence of carrier edges. The model checks the field-stop lengths,
+is an absence of carrier edges; the first carrier after reset, or after
+more than 1000 RF cycles without one, powers the tag up and is no stop. The model checks the field-stop lengths,
 the gap and bit timing on the 32-cycle grid, all parities, and that the
 field stays on while the tag answers.
 """
@@ -92,7 +93,7 @@ class Em4305Tag:
         return get_sim_time("ns")
 
     async def _run(self):
-        last = self.now()
+        last = None                            # no carrier yet: the tag is unpowered
         cmd_t0, gaps = None, []
         while True:
             tmo = Timer(64 * FC, unit="ns")
@@ -105,6 +106,10 @@ class Em4305Tag:
             await ReadOnly()
             if not bit(self.dut.uo_out, self.ant):
                 continue                       # count rising carrier edges only
+            if last is None or t - last > 1000 * FC:
+                last = t                       # field (re)appears: power-on, not a field stop
+                cmd_t0 = None
+                continue
             gap = t - last
             last = t
             if gap < 4 * FC:

@@ -159,8 +159,9 @@ def fmt(v):
     return s if len(s) < 160 else s[:150] + " ...]"
 
 
-def damage(vcd, out, wire, frac=0.5):
-    """Copy of vcd with two consecutive edges of `wire` removed at `frac` of its edges."""
+def damage(vcd, out, wire, frac=0.5, pulses=1):
+    """Copy of vcd with `pulses` consecutive pulses (2 * pulses edges) of `wire`
+    removed at `frac` of its edges."""
     lines = Path(vcd).read_text().splitlines()
     ident = None
     for l in lines:
@@ -169,10 +170,10 @@ def damage(vcd, out, wire, frac=0.5):
             ident = m.group(1)
     body = lines.index("$end", lines.index("$dumpvars")) + 1
     idx = [i for i in range(body, len(lines)) if lines[i][1:] == ident and lines[i][0] in "01"]
-    if len(idx) < 4:
+    if len(idx) < 2 * pulses + 2:
         return False
-    k = min(int(len(idx) * frac), len(idx) - 2) & ~1  # even: drop a pulse, keep the level after it
-    drop = {idx[k], idx[k + 1]}
+    k = min(int(len(idx) * frac), len(idx) - 2 * pulses) & ~1  # even: drop whole pulses, keep the level after
+    drop = set(idx[k:k + 2 * pulses])
     Path(out).write_text("\n".join(l for i, l in enumerate(lines) if i not in drop) + "\n")
     return True
 
@@ -213,7 +214,7 @@ def main():
         dmg = d / f"{js.stem}.damaged.vcd.tmp"
         caught = tried = 0
         for frac in FRACS:
-            if wire and damage(vcd, dmg, wire, frac):
+            if wire and damage(vcd, dmg, wire, frac, spec.get("neg_pulses", 1)):
                 tried += 1
                 try:
                     caught += bool(check(judge, dmg, spec))
