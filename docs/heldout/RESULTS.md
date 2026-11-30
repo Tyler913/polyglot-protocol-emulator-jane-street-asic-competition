@@ -17,7 +17,7 @@ gives:
 | 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | pending | |
 | 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
 | 23 | STM8 SWIM | swim | likely | pending | |
-| 25 | TDM audio | tdm_audio | likely | pending | |
+| 25 | TDM audio | tdm_audio | likely | **pass**: clock master and transmitter, 4 x 16-bit slots at 48 kHz (DSP mode A); receiver model and sigrok tdm_audio read all 32 samples of 8 frames | 0.05 |
 
 Work started after this commit (09:01 UTC). Hours: wall clock from the first line of the model to the first passing run. For each protocol: the peer model (from the
 public specification) is committed first, then the firmware and the test.
@@ -43,3 +43,9 @@ by the chip's LATE flag: two changes scheduled for the same cycle (the queue
 applies one event per cycle; they belong in one `pins_out_at`), and too
 little lead between reading DO and queueing the next bit. Nothing in the
 chip was missing.
+
+**#25 TDM audio** (`sw/examples/tdm`, 292 bytes; `test/test_tdm.py`; model
+`test/lib/tdm.py`). Engine 0 makes BCLK (3.072 MHz with the fractional
+divider) and the data; engine 2 makes the frame sync, clocked by the BCLK
+pin read back inside the chip, so the two stay aligned bit for bit. Nothing
+in the chip was missing.
