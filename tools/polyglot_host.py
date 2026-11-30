@@ -29,11 +29,13 @@ through the board's PL USB UART instead (CPython + pyserial):
     chip = Polyglot(UartBridge("COM5"))      # or /dev/ttyUSB0
     chip.run_program(open("sw/build/blink.bin", "rb").read())
 
-Status: mirrors the cocotb host model (test/lib/host.py) that all tests use;
-not yet run on silicon.
+Status: this file, unchanged, drives the RTL in test/test_host_lib.py (its
+blocking pin calls run in a cocotb bridge thread): load with read-back, run,
+status, shared memory, halt and reload pass against the chip and a UART
+model (RTL simulation). Not yet run on the board or on silicon.
 """
 
-SHARED = 0x0F00  # PG_SHARED: last 256 bytes of SRAM
+SHARED = 0x3700  # PG_SHARED: last 256 bytes of the 14 KB SRAM (protocol.h)
 
 
 class TTPins:
