@@ -2,9 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Event-driven edge recorder for one output bit: wakes only when uo_out or
 uio_out changes, so slow protocols cost little Python time. Records
-(time_ns, level) for every change of the chosen bit."""
+(time_ns, level) for every change of the chosen bit.
+
+The level is read in the ReadOnly phase, after the time step has settled:
+in a zero-delay gate-level netlist the combinational pin mux can toggle a
+pin twice within one time step (a delta-cycle glitch, no width), which is
+not a pulse."""
 
 import cocotb
+from cocotb.triggers import ReadOnly
 
 from cocotb.utils import get_sim_time
 
@@ -33,6 +39,7 @@ class EdgeRecorder:
     async def _run(self):
         while True:
             await self.sig.value_change
+            await ReadOnly()
             v = self._read()
             if v is not None and v != self.level:
                 self.edges.append((get_sim_time("ns"), v))
