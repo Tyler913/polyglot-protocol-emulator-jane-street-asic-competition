@@ -104,7 +104,10 @@ static inline int pin_read(int pin) { return (PG_GPIO_IN >> pin) & 1u; }
  * however long the C code took to get there. Software only has to schedule
  * ahead. Changes queue up (4 deep); a call blocks while the queue is full.
  * Schedule in time order. A change whose time has passed is applied at once
- * and sets the LATE flag. Pins 0..13 only.
+ * and sets the LATE flag. Pins 0..13 only. A change reaches the head of the
+ * queue one cycle after its push, so a change pushed at least 2 cycles before
+ * t, into a queue whose earlier changes are due before t, lands exactly at t
+ * (proved in formal/tgpio_check.v).
  */
 
 /* At cycle t, set every pin in mask to the matching bit of value (one cycle, all pins together). */
