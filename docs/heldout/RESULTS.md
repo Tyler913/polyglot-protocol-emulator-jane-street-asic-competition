@@ -12,7 +12,7 @@ gives:
 |---|---|---|---|---|---|
 | 3 | Atmel ATxmega PDI | avr_pdi | likely | **pass**: programmer at 1 MHz (enable, STCS, KEY, LDCS, STS/LDS, ST ptr, REPEAT, ST/LD *(ptr++)); device model from the XMEGA AU manual and sigrok avr_pdi read all 13 instructions with their data | 0.03 |
 | 7 | EM4205/EM4305 RFID | em4305 | likely | pending | |
-| 10 | Commodore serial IEC bus | iec | likely | pending | |
+| 10 | Commodore serial IEC bus | iec | likely | **pass**: the computer's side (ATN commands, LISTEN/OPEN/SECOND/TALK/CLOSE, EOI, turnaround, reading the drive's data); disk drive model after Butterfield and sigrok iec read all 26 bytes with their meaning and EOI | 0.07 |
 | 15 | Microwire | microwire | likely | **pass**: controller of a 93C46 x16 EEPROM (EWEN, WRITE with busy/ready polling, sequential READ, ERASE, EWDS); every edge on the timed GPIO; sigrok microwire + eeprom93xx read all 26 fields and 7 status checks | 0.22 |
 | 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | **pass**: controller (erase + write, readout, erase only, 10 ms programming); device model from the Siemens data sheet and sigrok sda2506 read all 9 commands and 4 data bytes | 0.25 |
 | 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
@@ -74,4 +74,10 @@ low half first; UM0470's figure and the decoder have the high half first
 (rising edges one period apart), fixed in the firmware. sigrok's swim
 decoder reads the sample rate in `start()`, which the VCD input delivers
 later, so the trace is converted to a sigrok session file before decoding.
+Nothing in the chip was missing.
+
+**#10 Commodore IEC** (`sw/examples/iec`, 1006 bytes; `test/test_iec.py`;
+model `test/lib/iec.py`, after J. Butterfield, Compute! July 1985). Plain C
+on three open-collector uio pins (output enables), with microsecond waits
+on the cycle counter; the bus is slow enough that no engine is needed.
 Nothing in the chip was missing.
