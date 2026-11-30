@@ -10,7 +10,7 @@ gives:
 
 | # | Protocol | Decoder | Prediction | Result | Hours |
 |---|---|---|---|---|---|
-| 3 | Atmel ATxmega PDI | avr_pdi | likely | pending | |
+| 3 | Atmel ATxmega PDI | avr_pdi | likely | **pass**: programmer at 1 MHz (enable, STCS, KEY, LDCS, STS/LDS, ST ptr, REPEAT, ST/LD *(ptr++)); device model from the XMEGA AU manual and sigrok avr_pdi read all 13 instructions with their data | 0.03 |
 | 7 | EM4205/EM4305 RFID | em4305 | likely | pending | |
 | 10 | Commodore serial IEC bus | iec | likely | pending | |
 | 15 | Microwire | microwire | likely | **pass**: controller of a 93C46 x16 EEPROM (EWEN, WRITE with busy/ready polling, sequential READ, ERASE, EWDS); every edge on the timed GPIO; sigrok microwire + eeprom93xx read all 26 fields and 7 status checks | 0.22 |
@@ -57,3 +57,10 @@ with D as an open-drain uio pin. sigrok's sda2506 decoder waits
 reads D, which equals the data sheet's 2.5 us only at a 1 MHz sample rate
 (at 100 MHz it reads at the edge itself and shifts every byte by one bit),
 so this trace is judged at 1 MHz. Nothing in the chip was missing.
+
+**#3 Atmel PDI** (`sw/examples/pdi`, 731 bytes; `test/test_pdi.py`; model
+`test/lib/pdi.py`). Engine 0 runs as a synchronous serial port (PDI_CLK out,
+mode 0, LSB first, 12-bit frames with even parity and two stop bits) on an
+open-drain data pin, so the device can answer on the same pin; C finds the
+answer's start bit after the guard time by clocking single idle bits.
+Nothing in the chip was missing.
