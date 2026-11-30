@@ -103,7 +103,10 @@ def run_sby(sby_file, workdir, src_dir, reach=None):
     job.write_text(text)
     r = subprocess.run(sby_cmd() + ["-f", str(job)], cwd=workdir, capture_output=True, text=True)
     m = re.search(r"DONE \((\w+)", r.stdout)
-    return m.group(1) if m else "ERROR"
+    res = m.group(1) if m else "ERROR"
+    if res == "ERROR":                   # show why (tool problem, not a proof result)
+        print(f"--- {job.name}: " + "\n".join((r.stdout + r.stderr).splitlines()[-15:]), flush=True)
+    return res
 
 
 def mutant_dir(file, old, new):
