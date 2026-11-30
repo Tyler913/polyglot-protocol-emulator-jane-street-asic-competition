@@ -26,7 +26,7 @@ multilib (or none: the tests then load the committed images in
 | About 60 protocols run as C firmware on the RTL | [protocols.md](protocols.md): one row per protocol with its program, size, hardware help and test | `make -C test` (default list, Icarus) and `make -C test SIM=verilator EXTENDED=yes` (all) |
 | Each is judged by an independent model written from the protocol's specification | `test/lib/*.py`, one model per family; the test passes only if the model and the firmware both report success | as above |
 | The models catch broken firmware | mutation checks: deliberate bugs in the firmware, each must fail its test ([verification.md](verification.md)) | `python3 test/mutation.py` |
-| A second, outside judge agrees: sigrok's decoders read the same pin traces | 66 of 66 scenarios, each with negative controls ([sigrok.md](sigrok.md)); GitHub job `sigrok` on every push | `test/sigrok.sh` (`EXTENDED=yes` for all) |
+| A second, outside judge agrees: sigrok's decoders read the same pin traces | 67 of 67 scenarios, each with negative controls ([sigrok.md](sigrok.md)); GitHub job `sigrok` on every push | `test/sigrok.sh` (`EXTENDED=yes` for all) |
 | Several protocols at once | `test_quad` (four UARTs), `test_mixed` (CAN, SPI, UART, I2C), `test_queue` (eight jobs swapped by the host), `test_can_gateway`, `test_stress4` | `make -C test COCOTB_TEST_MODULES=test_mixed` |
 | Both roles where a protocol has two | controller and target rows in [protocols.md](protocols.md) (UART, SPI, I2C, 1-Wire, PS/2, LIN, Modbus, HDLC, USB device and host, ...) | per test |
 
@@ -35,6 +35,7 @@ multilib (or none: the tests then load the committed images in
 | Claim | Evidence | Repeat |
 |---|---|---|
 | The demo board's RP2350 can load and run programs | `tools/polyglot_host.py` (MicroPython) drives the RTL unchanged in `test_host_lib` *(RTL simulation)*; not yet run on the board | `make -C test COCOTB_TEST_MODULES=test_host_lib` |
+| Unmodified OpenOCD uses the chip as a JTAG adapter | `test_openocd` *(RTL simulation)*: OpenOCD 0.12 over remote_bitbang -> `tools/polyglot_rbb.py` -> host port -> `sw/examples/rbb` (C) -> a two-TAP chain model; OpenOCD checks both IDCODEs and IR captures, reads and writes data registers; sigrok reads the same scans ([verification.md](verification.md#outside-software-openocd-drives-the-chip)) | `make -C test COCOTB_TEST_MODULES=test_openocd` (needs `openocd`) |
 
 ## Flexibility: protocols the chip was not designed for
 
@@ -61,7 +62,7 @@ multilib (or none: the tests then load the committed images in
 |---|---|---|
 | 8x4 tiles, IHP SG13CMOS5L, three SRAM macros (14 KB) | `info.yaml`, `src/config.json` | |
 | LVS, DRC, antenna clean; timing met at 50 MHz (setup +2.64 ns slow corner, hold +0.039 ns fast corner); Tiny Tapeout precheck passes | *P&R*: official GitHub GDS workflow run [45401312970](https://github.com/Tyler913/polyglot-protocol-emulator-jane-street-asic-competition/actions/runs/45401312970) (gds, precheck, gl_test, viewer all pass) on 5dab087 = `rtl-freeze` RTL | `gh workflow run gds.yaml`, or locally `./tt/tt_tool.py --harden` (see [architecture.md](architecture.md)) |
-| The routed netlist runs the firmware | *gate level*: the GDS workflow's `gl_test` (boot, four-engine and UART tests); locally 23 of 23 tests on the same layout, among them DMA, CAN FD, I3C, USB PD and S/PDIF ([verification.md](verification.md)) | `make -C test GATES=yes COCOTB_TEST_MODULES=...` with the netlist from the GDS run |
+| The routed netlist runs the firmware | *gate level*: the GDS workflow's `gl_test` (boot, four-engine and UART tests); locally 23 of 23 tests on the same layout, among them DMA, CAN FD, I3C, USB PD and S/PDIF, and a second batch of 49 tests in 26 more modules on the frozen RTL ([verification.md](verification.md)) | `make -C test GATES=yes COCOTB_TEST_MODULES=...` with the netlist from the GDS run |
 
 ## What is not shown
 

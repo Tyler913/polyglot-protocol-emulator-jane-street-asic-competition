@@ -143,10 +143,32 @@ sigrok: 8 of 8 pass, none needed a change to the RTL
 The pin traces of 66 scenarios (UART, SPI, I2C, SMBus, SD over SPI, DMX512,
 1-Wire master and device, WS2812, MDIO, CAN 2.0A/B, JTAG, SWD, USB low- and
 full-speed device and host, USB PD, S/PDIF, I2S, MIDI, Wiegand, CEC, DALI, LIN,
-Modbus RTU, DHT22, NEC infrared, S.BUS, CRSF and the eight held-out protocols) are also read by sigrok's protocol decoders,
+Modbus RTU, DHT22, NEC infrared, S.BUS, CRSF, the eight held-out protocols and the OpenOCD session below) are also read by sigrok's protocol decoders,
 which must find exactly what each test sent, with no error annotation, and
-must fail on damaged copies of each trace. 66 of 66 pass; details, method and
+must fail on damaged copies of each trace. 67 of 67 pass; details, method and
 what the decoders found in [sigrok.md](sigrok.md).
+
+## Outside software: OpenOCD drives the chip
+
+Unmodified OpenOCD 0.12 (the stock Ubuntu binary) uses the chip as its JTAG
+adapter (`test/test_openocd.py`, *RTL simulation*). OpenOCD's remote_bitbang
+driver sends one ASCII character per pin operation over TCP;
+`tools/polyglot_rbb.py` relays them through the host port with the
+unchanged host library into the chip's shared memory, and the firmware
+(`sw/examples/rbb`, about 60 lines of C, 386 bytes) moves TCK, TMS and TDI
+and samples TDO. The chain is the independent two-device model of
+`test_jtag`. OpenOCD finds both TAPs and checks their IDCODEs and IR capture
+bits against the declared ones, reads one IDCODE by an IR scan and writes the
+first device's USER register twice, getting the old values back (about 2,400
+characters in 29 host requests, 810 TCK cycles); the TAP model checks setup
+and hold on every edge, and sigrok's `jtag` decoder reads the same scans from
+the pin trace. This is the structure a board would use (OpenOCD on a PC, the
+relay over the host link, the chip on the JTAG pins); on the board the relay
+runs over the FPGA prototype's serial bridge (`python3 tools/polyglot_rbb.py
+<port>`), not yet tried. The idea of letting unmodified outside software
+drive the simulated chip comes from two other entries, Nuntius and TSE,
+which run OpenOCD and Linux against theirs. CI: the `sigrok` job installs
+`openocd`; without it the test is skipped.
 
 ## Gate level and sign-off
 

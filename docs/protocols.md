@@ -69,6 +69,7 @@ Size = code + initialized data in bytes (GCC 15, `-Os`, matching `test/firmware/
 |---|---|---|---|---|---|
 | ARM SWD | host | `swd` | 1058 | lite engine, turnarounds by rewriting CTRL | `test_swd` (GL) |
 | JTAG (IEEE 1149.1) | host | `jtag` | 674 | lite engine, TMS sequences | `test_jtag` |
+| JTAG adapter for OpenOCD (remote_bitbang) | adapter: OpenOCD on a PC drives the pins | `rbb` | 386 | GPIO; the host relays OpenOCD's characters (`tools/polyglot_rbb.py`) | `test_openocd` (unmodified OpenOCD 0.12, JTAG chain model) |
 | PS/2 | host | `ps2_host` | 660 | lite engine clocked by the keyboard | `test_ps2` |
 | PS/2 | device (keyboard) | `ps2_device` | 666 | engine with an open-drain clock out; host-to-device bits clocked in with timed GPIO | `test_ps2_device` |
 | HDMI-CEC | initiator | `cec` | 529 | timed GPIO on an open-drain line; the follower's ACK read at 1.05 ms | `test_cec` |

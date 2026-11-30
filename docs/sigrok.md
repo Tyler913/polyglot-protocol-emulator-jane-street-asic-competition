@@ -74,6 +74,7 @@ here too ([heldout/RESULTS.md](heldout/RESULTS.md)).
 | onewire_read_rom | onewire_link+onewire_network | 4 | PASS | 9/9 fail |
 | onewire_slave | onewire_link+onewire_network | 7 | PASS | 6/9 fail |
 | ps2_host | ps2 | 0 | SKIP | - |
+| openocd_jtag | jtag | 6 | PASS | 8/9 fail |
 | sbus_encode | uart | 50 | PASS | 9/9 fail |
 | sd_spi | spi+sdcard_spi | 10 | PASS | 1/9 fail |
 | sda2506 | sda2506 | 37 | PASS | 7/9 fail |
@@ -109,7 +110,7 @@ here too ([heldout/RESULTS.md](heldout/RESULTS.md)).
 | wiegand_in | wiegand | 26 | PASS | 9/9 fail |
 | ws2812_chain | rgb_led_ws281x | 4 | PASS | 9/9 fail |
 
-66 of 66 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
+67 of 67 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
 
 ## What the decoders found
 
