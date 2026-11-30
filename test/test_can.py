@@ -11,16 +11,48 @@ arbitration between a standard and an extended frame with the same base ID."""
 import cocotb
 from cocotb.triggers import ClockCycles
 
-from lib.can import EFF, CanBus, CanNode
+from lib.can import EFF, CanBus, CanNode, frame_bits
+from lib import pinrec
 from lib.soc import F_CPU, load, read_shared, start, wait_irq
 
 BIT = F_CPU / 500_000
 
 
+def save_can(rec, frames, bad=()):
+    """Outside judge: sigrok's can decoder on the bus level (ui[2], the chip's
+    RXD) must read every frame's identifier, data and CRC field, and see the
+    ACK slot dominant, except for the frames in `bad` (a broken CRC), whose
+    ACK slot must stay recessive. The can decoder of libsigrokdecode 0.5.3
+    does not check the CRC itself (a TODO in its source), so the CRC field it
+    reads is compared with the CRC-15 of lib/can.py (written from the CAN 2.0
+    specification). It also warns about identifiers whose 7 MSBs are all
+    recessive (0x7F0..0x7FF), which Bosch CAN 2.0 forbids and ISO 11898-1:2015
+    allows; those warnings are expected where the tests use such identifiers."""
+    def base(fid):
+        return (fid >> 18) & 0x7FF if fid & EFF else fid
+    ids = [f"{base(fid):#x}" for fid, _ in frames]
+    full = [f"{fid & 0x1FFFFFFF:#x}" for fid, _ in frames if fid & EFF]
+    data = [b for _, d in frames for b in d]
+    crcs = []
+    for i, (fid, d) in enumerate(frames):
+        bits = frame_bits(fid, d, bad_crc=i in bad)
+        crcs.append(f"{int(''.join(map(str, bits[-15:])), 2):#06x}")
+    acks = ["NACK" if i in bad else "ACK" for i in range(len(frames))]
+    warns = ["Identifier bits 10..4 must not be all recessive" for fid, _ in frames if base(fid) >> 4 == 0x7F]
+    rec.save([{"id": "can", "can_rx": "ui2", "nominal_bitrate": 500000}],
+             [{"annotation": "can=id", "texts": ids, "regex": r"\((0x[0-9a-f]+)\)"},
+              {"annotation": "can=full-id", "texts": full, "regex": r"\((0x[0-9a-f]+)\)"},
+              {"annotation": "can=data", "bytes": data, "regex": r"0x([0-9a-f]{2})$"},
+              {"annotation": "can=crc-sequence", "texts": crcs, "regex": r"sequence: (0x[0-9a-f]+)$"},
+              {"annotation": "can=ack-slot", "texts": acks, "regex": r": (N?ACK)$"},
+              {"annotation": "can=warnings", "texts": warns}],
+             extra={"allow": ["can=warnings"]})
+
 async def run_case(dut, rival):
     host = await start(dut)
     bus = CanBus(dut, txd_uio=0, rxd_ui=2, bit_cycles=BIT)
     node = bus.add(CanNode(bus, "node"))
+    rec = pinrec.record(dut, "can_arbitration" if rival else "can_send_ack")
     if rival:
         node.send(0x100, [0x11, 0x22, 0x33], join_sof=True)   # joins the chip's SOF and wins
     bus.start()
@@ -30,6 +62,8 @@ async def run_case(dut, rival):
     await wait_irq(dut, 0, timeout=200_000)
     await ClockCycles(dut.clk, 200)
     bus.stop()
+    frames = [(0x100, [0x11, 0x22, 0x33]), (0x123, [0xDE, 0xAD, 0xBE, 0xEF])] if rival else [(0x123, [0xDE, 0xAD, 0xBE, 0xEF])]
+    save_can(rec, frames)
     res = await read_shared(host, 0, 7)
     dut._log.info(f"node frames {node.frames}, chip results {[hex(x) for x in res]}")
     assert not node.errors, node.errors[:5]
@@ -63,6 +97,7 @@ async def test_can_receiver_ack(dut):
     host = await start(dut)
     bus = CanBus(dut, txd_uio=0, rxd_ui=2, bit_cycles=BIT)
     node = bus.add(CanNode(bus, "node"))
+    rec = pinrec.record(dut, "can_receiver_ack")
     bus.start()
     await load(host, "can_rx", [5])
     await host.ctrl(0x01)
@@ -80,6 +115,7 @@ async def test_can_receiver_ack(dut):
             raise AssertionError(f"node never finished frame {fid:#x}")
     await wait_irq(dut, 0, timeout=50_000)
     bus.stop()
+    save_can(rec, [(fid, d) for fid, d, _ in sent], bad=[i for i, s in enumerate(sent) if s[2]])
     assert not node.errors, node.errors[:5]
     got = [(f["id"], f["acked"], f["crc_ok"]) for f in node.frames]
     assert got == [(fid, not bad, not bad) for fid, _, bad in sent], f"node saw {got}"
@@ -116,6 +152,7 @@ async def test_can_b_receive(dut):
     host = await start(dut)
     bus = CanBus(dut, txd_uio=0, rxd_ui=2, bit_cycles=BIT)
     node = bus.add(CanNode(bus, "node"))
+    rec = pinrec.record(dut, "can_b_receive")
     bus.start()
     sent = [(0x123, [1, 2, 3], False),
             (EFF | 0x18FEF100, [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88], False),
@@ -136,6 +173,7 @@ async def test_can_b_receive(dut):
             raise AssertionError(f"node never finished frame {fid:#x}")
     await wait_irq(dut, 0, timeout=50_000)
     bus.stop()
+    save_can(rec, [(fid, d) for fid, d, _ in sent], bad=[i for i, s in enumerate(sent) if s[2]])
     assert not node.errors, node.errors[:5]
     got = [(f["id"], f["acked"], f["crc_ok"]) for f in node.frames]
     assert got == [(fid, not bad, not bad) for fid, _, bad in sent], f"node saw {[(hex(a), b, c) for a, b, c in got]}"
@@ -169,6 +207,7 @@ async def test_can_b_arbitration(dut):
     eid = EFF | 0x0CF00400
     base = (eid >> 18) & 0x7FF
     node.send(base, [0xAB, 0xCD], join_sof=True)
+    rec = pinrec.record(dut, "can_b_arbitration")
     bus.start()
     await load(host, "can_b", [1, eid])
     await host.ctrl(0x01)
@@ -176,6 +215,7 @@ async def test_can_b_arbitration(dut):
     await wait_irq(dut, 0, timeout=300_000)
     await ClockCycles(dut.clk, 200)
     bus.stop()
+    save_can(rec, [(base, [0xAB, 0xCD]), (eid, [0x10 + 0x11 * i for i in range(8)])])
     assert not node.errors, node.errors[:5]
     order = [(f["id"], f["by"], f["acked"], f["crc_ok"]) for f in node.frames]
     assert order == [(base, "node", True, True), (eid, "other", True, True)], f"bus order {order}"

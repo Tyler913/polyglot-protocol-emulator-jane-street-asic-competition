@@ -10,6 +10,7 @@ import cocotb
 
 from lib.i2c import OpenDrainBus
 from lib.ps2 import Ps2Keyboard
+from lib import pinrec
 from lib.soc import CLK_NS, load, read_shared, start, wait_irq
 
 
@@ -18,6 +19,7 @@ async def test_ps2_keyboard(dut):
     host = await start(dut)
     bus = OpenDrainBus(dut, pins={2, 3})
     kbd = bus.add(Ps2Keyboard(bus, clk=2, data=3, clk_ns=CLK_NS))
+    rec = pinrec.record(dut, "ps2_host")
     bus.start()
     await load(host, "ps2_host", [4])
     await host.ctrl(0x01)
@@ -27,6 +29,13 @@ async def test_ps2_keyboard(dut):
         await wait_irq(dut, 0, timeout=1_500_000)
     finally:
         bus.stop()
+        # Outside judge: sigrok's ps2 decoder reads both directions as words
+        rec.save([{"id": "ps2", "clk": "uio2", "data": "uio3"}],
+                 [{"annotation": "ps2=word", "bytes": [0xAA, 0x1C, 0xF0, 0x1C, 0xED, 0xFA, 0x02, 0xFA]}],
+                 extra={"neg_wire": "uio3",
+                        "needs_upstream": "the ps2 decoder of libsigrokdecode 0.5.3 emits a word only at a 12th "
+                                          "falling clock edge, so a device frame (11 clocks) takes the next "
+                                          "frame's start bit; fixed in the upstream decoder"})
         assert not bus.errors, bus.errors[:5]
         assert not kbd.errors, (kbd.errors[:5], [hex(c) for c in kbd.commands], [hex(c) for c in kbd.sent])
     assert kbd.commands == [0xED, 0x02], [hex(c) for c in kbd.commands]

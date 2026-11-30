@@ -7,6 +7,7 @@ back-to-back frames and a framing error."""
 import cocotb
 from cocotb.triggers import ClockCycles
 
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 from lib.uart import UartDriver, UartMonitor, bit_cycles
 
@@ -17,6 +18,7 @@ RX_UI = 0  # chip RX on ui[0]
 async def run_echo(dut, baud, text, gap_bits=0, rate_error=0.0):
     bit = bit_cycles(baud)
     host = await start(dut)
+    rec = pinrec.record(dut, f"uart_{baud}")
     mon = UartMonitor(dut, lambda: (int(dut.uo_out.value) >> TX_UO) & 1, bit)
     drv = UartDriver(dut, RX_UI, bit, rate_error)
     await load(host, "uart_echo", [baud])
@@ -32,6 +34,11 @@ async def run_echo(dut, baud, text, gap_bits=0, rate_error=0.0):
             break
         await ClockCycles(dut.clk, 1)
     await ClockCycles(dut.clk, int(2 * bit))
+    # Outside judge: sigrok's uart decoder must read the banner and the echo on
+    # TX, and the sent text on RX (see sigrok_check.py)
+    rec.save([{"id": "uart", "rx": f"uo{TX_UO}", "tx": f"ui{RX_UI}", "baudrate": baud}],
+             [{"annotation": "uart=rx-data", "bytes": list(banner + text.upper())},
+              {"annotation": "uart=tx-data", "bytes": list(text)}])
     return host, mon, drv, banner
 
 

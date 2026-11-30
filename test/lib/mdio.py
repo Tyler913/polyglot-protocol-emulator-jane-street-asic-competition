@@ -5,21 +5,24 @@ clause 22.2.4.5 (management frame: preamble of 32 ones, ST 01, OP 10 read /
 01 write, PHYAD, REGAD, TA, 16 data bits, MSB first; MDIO sampled on the
 rising edge of MDC; on a read the PHY releases MDIO for the first
 turnaround bit and drives 0 in the second, then the data, each driven after
-a rising edge), not from the RTL.
+a rising edge, here out_delay_ns after it: 22.3.4 allows 0 to 300 ns), not
+from the RTL.
 
 MDIO is a tri-state line with a pull-up: the chip drives it when its
 output enable is set, the PHY when it is reading out, otherwise it reads 1.
 Both driving at once is an error. Event driven (uio edges)."""
 
 import cocotb
-
+from cocotb.triggers import Timer
 
 from .pins import bit
 
 
 class MdioPhy:
-    def __init__(self, dut, mdio, mdc, phy_addr, regs):
+    def __init__(self, dut, mdio, mdc, phy_addr, regs, out_delay_ns=100):
         self.dut, self.mdio, self.mdc, self.addr = dut, mdio, mdc, phy_addr
+        self.out_delay_ns = out_delay_ns
+        self.next_oe, self.next_val = False, 1  # the PHY's output after its delay
         self.regs = dict(regs)
         self.errors, self.frames = [], []
         self.phy_oe, self.phy_val = False, 1
@@ -53,9 +56,20 @@ class MdioPhy:
             line = self._resolve()
             _, _, mdc, mdc_oe = self._chip()
             if mdc and not last_mdc and mdc_oe:
+                self.next_oe, self.next_val = self.phy_oe, self.phy_val
                 self._rise(line)
-                self._resolve()
+                # _rise set the PHY's output for the next bit: it appears on the
+                # line out_delay_ns after this rising edge
+                new = (self.phy_oe, self.phy_val)
+                self.phy_oe, self.phy_val = self.next_oe, self.next_val
+                cocotb.start_soon(self._drive_later(*new))
             last_mdc = mdc
+
+    async def _drive_later(self, oe, val):
+        if self.out_delay_ns:
+            await Timer(self.out_delay_ns, unit="ns")
+        self.phy_oe, self.phy_val = oe, val
+        self._resolve()
 
     def _rise(self, b):
         # the PHY's output for the next bit changes just after this rising edge

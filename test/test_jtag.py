@@ -8,6 +8,7 @@ BYPASS, a user data register) that checks TMS/TDI setup and hold."""
 import cocotb
 
 from lib.jtag import JtagChain, TapDevice
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 
 ID0 = 0x4BA00477
@@ -19,6 +20,7 @@ async def run(dut, hz):
     dev0 = TapDevice(ir_len=4, idcode=ID0, idcode_ir=0xE, user_ir=0xA, user=0x96)
     dev1 = TapDevice(ir_len=5, idcode=ID1, idcode_ir=0x01, user_ir=0x08)
     chain = JtagChain(dut, tck=2, tms=4, tdi=3, tdo=1, devices=[dev0, dev1])
+    rec = pinrec.record(dut, f"jtag_{hz // 1000}k")
     chain.start()
     await load(host, "jtag", [hz])
     await host.ctrl(0x01)
@@ -26,6 +28,17 @@ async def run(dut, hz):
         await wait_irq(dut, 1, timeout=400 * (50_000_000 // hz) + 50_000)
     finally:
         chain.stop()
+        # Outside judge: sigrok's jtag decoder follows the TAP state machine
+        # from TMS and must read every IR and DR scan: both IDCODEs, the IR
+        # capture values (0b0001 and 0b00001 for the two devices), BYPASS with
+        # two devices, and the USER register's old value and the new one
+        # written (device 0's 8 bits followed by device 1's BYPASS bit).
+        hx = lambda v: f"{v:#x}"
+        rec.save([{"id": "jtag", "tck": "uo2", "tms": "uo4", "tdi": "uo3", "tdo": "ui1"}],
+                 [{"annotation": "jtag=bitstring-tdo", "regex": r"TDO: [01]+ \((0x[0-9a-f]+)\)",
+                   "texts": [hx(ID0 << 32 | ID1), "0x21", "0xfffffffc", "0x21", hx(0x96 << 1), hx(0x5A << 1)]},
+                  {"annotation": "jtag=bitstring-tdi", "regex": r"TDI: [01]+ \((0x[0-9a-f]+)\)",
+                   "texts": ["0x0", "0x1ff", "0xffffffff", hx(0xA << 5 | 0x1F), hx(0x5A << 1), hx(0xC3 << 1)]}])
         assert not chain.errors, chain.errors[:5]
 
     id1, id0, irs, ndev, user_old, user_back, status = await read_shared(host, 1, 7)

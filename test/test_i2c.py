@@ -17,6 +17,7 @@ import cocotb
 from cocotb.triggers import ClockCycles
 
 from lib.i2c import I2cController, I2cEeprom, OpenDrainBus
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 
 DATA = bytes((0xA0 + 7 * i) & 0xFF for i in range(8))
@@ -54,6 +55,7 @@ class SclTiming:
 async def eeprom_case(dut, hz, stretch):
     host = await start(dut)
     bus = OpenDrainBus(dut, pins={0, 1})
+    rec = pinrec.record(dut, f"i2c_eeprom_{hz // 1000}k" + ("_stretch" if stretch else ""))
     scl = bus.add(SclTiming(bus, scl=1))
     # Write cycle long enough for at least one NACKed poll (a real one is ~5 ms)
     ee = bus.add(I2cEeprom(bus, sda=0, scl=1, stretch=stretch, write_cycles=30 * 50_000_000 // hz))
@@ -67,6 +69,15 @@ async def eeprom_case(dut, hz, stretch):
     assert not ee.errors, ee.errors[:5]
     absent_ack, polls, result = await read_shared(host, 2, 3)
     back = b"".join(w.to_bytes(4, "little") for w in await read_shared(host, 8, 2))
+    # Outside judge: sigrok's i2c decoder must see the absent address, the page
+    # write, every ACK poll and the random read with repeated START
+    rec.save([{"id": "i2c", "scl": "uio1", "sda": "uio0"}],
+             [{"annotation": "i2c=address-write", "bytes": [0x51] + [0x50] * (polls + 1)},
+              {"annotation": "i2c=address-read", "bytes": [0x50]},
+              {"annotation": "i2c=data-write", "bytes": [0x10] + list(DATA) + [0x10]},
+              {"annotation": "i2c=data-read", "bytes": list(DATA)},
+              {"annotation": "i2c=repeat-start", "texts": ["Start repeat"]}],
+             extra={"neg_wire": "uio0"})
     dut._log.info(f"{hz} Hz, stretch {stretch}: polls {polls}, log {ee.log[:4]}")
     assert absent_ack == 0, "an absent address was acknowledged"
     assert polls >= 2, f"expected ACK polling during the write cycle, got {polls} poll(s)"
@@ -110,6 +121,7 @@ async def target_case(dut, half):
     host = await start(dut)
     bus = OpenDrainBus(dut, pins={2, 3})
     chk = bus.add(TargetSdaCheck(bus, sda=2, scl=3))
+    rec = pinrec.record(dut, "i2c_target_1000k" if half < 40 else "i2c_target_400k")
     bus.start()
     await load(host, "i2c_target")
     await host.ctrl(0x01)
@@ -140,6 +152,13 @@ async def target_case(dut, half):
     await c.stop()
     await ClockCycles(dut.clk, 200)
     bus.stop()
+    rec.save([{"id": "i2c", "scl": "uio3", "sda": "uio2"}],
+             [{"annotation": "i2c=address-write", "bytes": [0x42, 0x43, 0x42]},
+              {"annotation": "i2c=address-read", "bytes": [0x42]},
+              {"annotation": "i2c=data-write", "bytes": [3, 0x11, 0x22, 0x33, 2]},
+              {"annotation": "i2c=data-read", "bytes": [0x32, 0x11, 0x22, 0x33]},
+              {"annotation": "i2c=nack", "texts": ["NACK", "NACK"]}],
+             extra={"neg_wire": "uio2"})
 
     assert not bus.errors, bus.errors[:5]
     assert not chk.errors, chk.errors[:5]

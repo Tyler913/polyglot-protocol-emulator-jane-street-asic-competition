@@ -7,6 +7,7 @@ reads through TAR/DRW with WAIT retries, and no contention at turnarounds."""
 
 import cocotb
 
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 from lib.swd import ACK_FAULT, SwdTarget
 
@@ -19,6 +20,7 @@ async def run(dut, hz, wait_drw):
     host = await start(dut)
     tgt = SwdTarget(dut, swclk=0, swdio=1, dpidr=DPIDR, apidr=APIDR, wait_drw=wait_drw)
     tgt.mem[0xE000ED00] = CPUID
+    rec = pinrec.record(dut, f"swd_{hz // 1000}k")
     tgt.start()
     await load(host, "swd", [hz])
     await host.ctrl(0x01)
@@ -26,6 +28,18 @@ async def run(dut, hz, wait_drw):
         await wait_irq(dut, 1, timeout=3000 * (50_000_000 // hz) + 50_000)
     finally:
         tgt.stop()
+        # Outside judge: sigrok's swd decoder must read every packet's data
+        # word exactly as the target model logged it (OK packets carry data),
+        # the FAULT before power-up, every WAIT, and the IDs and memory words
+        # in order.
+        words = [f"{v:#010x}" for kind, _, _, v, ack in tgt.log if kind in ("read", "write") and ack == 1]
+        acks = [{2: "WAIT", 4: "FAULT"}[ack] for kind, _, _, _, ack in tgt.log if kind in ("read", "write") and ack in (2, 4)]
+        rec.save([{"id": "swd", "swclk": "uio0", "swdio": "uio1"}],
+                 [{"annotation": "swd=data", "texts": words},
+                  {"annotation": "swd=data", "match": "subseq",
+                   "texts": [f"{v:#010x}" for v in [DPIDR, APIDR] + [0xC0DE0000 + 0x1111 * i for i in range(4)] + [CPUID]]},
+                  {"annotation": "swd=ack", "texts": acks, "regex": r"^(WAIT|FAULT)$"}],
+                 extra={"neg_wire": "uio1"})
         assert not tgt.errors, tgt.errors[:5]  # a protocol error explains a hang best
 
     assert tgt.mode == "swd", f"target never switched to SWD ({tgt.mode})"

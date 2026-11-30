@@ -11,6 +11,7 @@
 import cocotb
 from cocotb.triggers import ClockCycles
 
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 from lib.spi import SpiController, SpiRam
 
@@ -20,11 +21,19 @@ PATTERN = bytes((0x3C + 17 * i) & 0xFF for i in range(16))
 async def spi_ram_case(dut, mode, hz, addr, rx_delay=0):
     host = await start(dut)
     ram = SpiRam(dut, mode, sck=2, mosi=3, cs=4, miso_ui=1)
+    rec = pinrec.record(dut, f"spi_ram_mode{mode}_{hz // 1000}k")
     await load(host, "spi_ram", [mode, hz, addr, rx_delay])
     ram.start()
     await host.ctrl(0x01)
     await wait_irq(dut, 1, timeout=200_000)
     ram.stop()
+    # Outside judge: sigrok's spi decoder must see the write frame and the read
+    # command on MOSI and the RAM's answer on MISO
+    rec.save([{"id": "spi", "clk": "uo2", "mosi": "uo3", "miso": "ui1", "cs": "uo4",
+               "cpol": mode >> 1, "cpha": mode & 1}],
+             [{"annotation": "spi=mosi-data", "bytes": [0x02, addr] + list(PATTERN) + [0x03, addr],
+               "match": "contains"},
+              {"annotation": "spi=miso-data", "bytes": list(PATTERN), "match": "contains"}])
 
     assert not ram.errors, ram.errors
     assert ram.idle_edges <= 1, f"{ram.idle_edges} SCK edges while CS was high (only the settle to CPOL expected)"
@@ -69,6 +78,7 @@ async def test_spi_ram_mode0_12m5_delay(dut):
 async def spi_target_case(dut, mode):
     host = await start(dut)
     ctl = SpiController(dut, mode, sck_ui=2, mosi_ui=3, miso_uo=5, cs_ui=4, half=16)
+    rec = pinrec.record(dut, f"spi_target_mode{mode}")
     await load(host, "spi_target", [mode])
     await host.ctrl(0x01)
     await wait_irq(dut, 1, timeout=5_000)
@@ -94,6 +104,12 @@ async def spi_target_case(dut, mode):
     rx2 = await ctl.xfer(frame2, gap=8)
     await ctl.select(False)
     await ClockCycles(dut.clk, 300)
+    # Outside judge: the chip's MISO answers and the controller's MOSI bytes;
+    # (the aborted 4-bit word is not a whole word, so it decodes to nothing)
+    rec.save([{"id": "spi", "clk": "ui2", "mosi": "ui3", "miso": "uo5", "cs": "ui4",
+               "cpol": mode >> 1, "cpha": mode & 1}],
+             [{"annotation": "spi=mosi-data", "bytes": frame1 + frame2},
+              {"annotation": "spi=miso-data", "bytes": expect(frame1) + expect(frame2)}])
 
     assert rx1 == expect(frame1), f"frame 1 MISO {[hex(x) for x in rx1]} != {[hex(x) for x in expect(frame1)]}"
     assert rx2 == expect(frame2), f"frame 2 MISO {[hex(x) for x in rx2]} != {[hex(x) for x in expect(frame2)]}"
