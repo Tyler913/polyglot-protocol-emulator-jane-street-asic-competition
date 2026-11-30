@@ -37,5 +37,10 @@ jobs:
       # Every proof on the RTL (must pass) and on its mutants (must fail). The
       # bounded proofs run to depth 12 here; formal/README.md gives the full
       # depths, run locally.
+      # YoWASP compiles its WebAssembly on the first run and caches it; several
+      # first runs at once crash (SIGBUS), so warm the cache with one run first
+      - name: Warm up the YoWASP cache
+        run: yosys -p help > /dev/null && yosys-smtbmc --help > /dev/null || true
+
       - name: Proofs and mutants
-        run: python3 formal/run.py --depth 12 --jobs 4
+        run: python3 formal/run.py --depth 12 --jobs 2
