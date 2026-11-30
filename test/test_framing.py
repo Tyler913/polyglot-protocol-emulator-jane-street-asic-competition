@@ -19,6 +19,7 @@ from cocotb.triggers import ClockCycles, Timer
 from cocotb.utils import get_sim_time
 
 from lib.pins import bit, ui_pins
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 from lib.uart import UartMonitor, bit_cycles
 
@@ -111,12 +112,19 @@ async def test_hdlc(dut):
 async def test_i2s(dut):
     host = await start(dut)
     smp = ClockedSampler(dut, clk=3, data=[4, 2])  # (WS, SD) at rising BCLK
+    rec = pinrec.record(dut, "i2s_tx")
     smp.start()
     n = 12
     await load(host, "i2s", [n])
     await host.ctrl(0x01)
     await wait_irq(dut, 1, timeout=200_000)
     smp.stop()
+    # Outside judge: sigrok's i2s decoder reads every left and right word
+    want_l = [1000 * k - 8000 for k in range(n)]
+    want_r = [(0x5A5A ^ k) for k in range(n)]
+    rec.save([{"id": "i2s", "sck": "uo3", "ws": "uo4", "sd": "uo2"}],
+             [{"annotation": "i2s=left", "texts": [f"{v & 0xFFFF:08x}" for v in want_l], "regex": r"channel: ([0-9a-f]+)$"},
+              {"annotation": "i2s=right", "texts": [f"{v & 0xFFFF:08x}" for v in want_r], "regex": r"channel: ([0-9a-f]+)$"}])
     ws = [1] + [s[0] for s in smp.samples]  # WS idles high before BCLK starts
     sd = [0] + [s[1] for s in smp.samples]
     left, right = [], []
@@ -142,11 +150,23 @@ async def test_i2s(dut):
 async def test_midi(dut):
     host = await start(dut)
     mon = UartMonitor(dut, lambda: (int(dut.uo_out.value) >> 1) & 1, bit_cycles(31250))
+    rec = pinrec.record(dut, "midi")
     mon.start()
     await load(host, "midi")
     await host.ctrl(0x01)
     await wait_irq(dut, 1, timeout=1_000_000)
     mon.stop()
+    # Outside judge: sigrok's uart + midi stack reads every message (with
+    # running status); the texts are the decoder's names for program 5, the
+    # notes C4, E4, G4, C5 on and off, and controller 123
+    notes = [(60, "C4"), (64, "E4"), (67, "G4"), (72, "C5")]
+    texts = ["Channel 1: program change to instrument 6 (assuming Electric Piano 2)"]
+    for n_, name in notes:
+        texts += [f"Channel 1: note on (note = {n_} '{name}', velocity = 100)",
+                  f"Channel 1: note off (note = {n_} '{name}', velocity = 0)"]
+    texts.append("Channel 1: control change 'all notes off' ")
+    rec.save([{"id": "uart", "rx": "uo1", "baudrate": 31250}, {"id": "midi"}],
+             [{"annotation": "midi=text-verbose", "texts": texts}], idle={"uo1": 1})
     assert not mon.errors, mon.errors
     msgs, status, data = [], None, []
     for b in mon.bytes:  # MIDI 1.0 parser with running status
@@ -204,9 +224,17 @@ async def test_i2s_rx(dut):
     n = 12
     frames = [((300 * k + 7) & 0xFFFF, (0xA5C3 ^ (k * 0x111)) & 0xFFFF) for k in range(n + 6)]
     await load(host, "i2s_rx", [n])
+    rec = pinrec.record(dut, "i2s_rx")
     await host.ctrl(0x01)
     cocotb.start_soon(i2s_source(dut, frames, 1e9 / (48000 * 32)))
     await wait_irq(dut, 1, timeout=400_000)
+    # Outside judge: the source model's stream as sigrok's i2s decoder reads it
+    # (the chip receives 12 consecutive frames of it, checked below)
+    rec.save([{"id": "i2s", "sck": "ui2", "ws": "ui3", "sd": "ui1"}],
+             [{"annotation": "i2s=left", "match": "contains", "texts": [f"{l:08x}" for l, _ in frames[:n]],
+               "regex": r"channel: ([0-9a-f]+)$"},
+              {"annotation": "i2s=right", "match": "contains", "texts": [f"{r:08x}" for _, r in frames[:n]],
+               "regex": r"channel: ([0-9a-f]+)$"}])
     got = await read_shared(host, 16, n)
     pairs = [(g & 0xFFFF, g >> 16) for g in got]
     k0 = frames.index(pairs[0]) if pairs[0] in frames else None

@@ -54,3 +54,4 @@ src/_iso_*/
 .claude/
 src/_*/
 test/test_coremark.py
+test/sigrok_out/

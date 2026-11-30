@@ -103,10 +103,12 @@ class OneWireMaster:
     Maxim timing: reset 480 us low, presence sampled 70 us after release
     (and its length measured), write-1 6 us low / 64 us high, write-0 60 us low
     / 10 us high, read: 6 us low, sample at 15 us, slot 70 us. ROM search as
-    in Maxim application note 187."""
+    in Maxim application note 187. extra_rsth_us: high time added after the
+    480 us reset recovery window before the next slot (0 = the minimum)."""
 
-    def __init__(self, bus, pin, clk_ns):
+    def __init__(self, bus, pin, clk_ns, extra_rsth_us=0):
         self.bus, self.pin, self.ns = bus, pin, clk_ns
+        self.extra_rsth_us = extra_rsth_us
         self.name = "master"
         self.clk = bus.dut.clk
         self.presence_us = []
@@ -136,6 +138,8 @@ class OneWireMaster:
                 present = lv == 0
         if low_from is not None:
             self.presence_us.append((low_from * self.ns / 1000, n * self.ns / 1000))
+        if self.extra_rsth_us:
+            await ClockCycles(self.clk, self.cyc(self.extra_rsth_us))
         return present
 
     async def write_bit(self, b):

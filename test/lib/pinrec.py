@@ -120,10 +120,13 @@ class PinRecorder:
         # Start time: the first change, or the moment the bus is idle
         start = self.changes[0][0] if self.changes else 0
         if idle:
+            # the first change that brings the bus to its idle levels (the
+            # recorder's initial sample is not a change: a line may read idle
+            # for an instant before the chip's reset level reaches it)
             level = {}
-            for t, k, v in self.changes:
+            for i, (t, k, v) in enumerate(self.changes):
                 level[k] = v
-                if all(level.get(w) == lv for w, lv in idle.items()):
+                if t > self.changes[0][0] and k in idle and all(level.get(w) == lv for w, lv in idle.items()):
                     start = t - lead
                     break
         state = {}

@@ -4,7 +4,7 @@
 
 1. **The CPU is reused, not re-verified.** Hazard3 is silicon-proven (RP2350) and was verified with riscv-formal by its author. We test the integration: fetch from SRAM, byte/halfword/word accesses through our fabric, register accesses, blocking wait states.
 2. **Protocols are tested end to end with real firmware.** Every test builds a C program with stock GCC, loads it over the host SPI port exactly as the board MCU would, runs it on the RTL, and watches the pins.
-3. **Protocol correctness is judged by independent peer models.** Each model is written from the protocol's specification or a device datasheet, not from our RTL: it decodes what the chip sends, checks timing rules, and answers as a real device or host would. A test passes only if the model is satisfied *and* the firmware reports success.
+3. **Protocol correctness is judged by independent peer models**, and the pin traces again by sigrok's decoders ([sigrok.md](sigrok.md)). Each model is written from the protocol's specification or a device datasheet, not from our RTL: it decodes what the chip sends, checks timing rules, and answers as a real device or host would. A test passes only if the model is satisfied *and* the firmware reports success.
 4. **Evidence levels.** Each claim says whether it comes from RTL simulation, gate-level simulation, P&R sign-off, or (later) FPGA.
 
 ## Test list (RTL simulation, `test/`, `make -C test`)
@@ -104,6 +104,16 @@ Independent models catch mistakes in both the RTL and the test itself. Examples 
 - Firmware, found by the device model in `test_usb_host`: the receive timeout started while the host's own packet was still being sent, and a packet pushed while the previous one was finishing followed it without the EOP's J state.
 - Measured limits, written down instead of hidden: 10BASE-T receive tolerates +/-5 ns of independent jitter per edge at 50 MHz and +/-8 ns at 60 MHz (IEEE 802.3 allows +/-13.5 ns at a receiver, most of it slow cable ISI); a first run at +/-13.5 ns failed, which is how the bound was found. One CPU serves both directions in `eth_ping`, so a frame that arrives while a reply is being sent overflows the RX FIFO.
 - Test-side bugs (the RTL was right): a DALI model that updated the wired-AND bus only while it was not busy itself, a PS/2 host model that sent the next byte before the keyboard had answered the previous one, a CEC model that required EOM on a frame the initiator rightly abandoned after a missing ACK, an I2C controller model that released SDA for START, an EEPROM model that took a repeated START's SCL rise for a data bit, a 1-Wire model that took its own presence release for a reset.
+
+## Outside judges (sigrok)
+
+The pin traces of 56 scenarios (UART, SPI, I2C, SMBus, SD over SPI, DMX512,
+1-Wire master and device, WS2812, MDIO, CAN 2.0A/B, JTAG, SWD, USB low- and
+full-speed device and host, USB PD, S/PDIF, I2S, MIDI, Wiegand, CEC, DALI, LIN,
+Modbus RTU, DHT22, NEC infrared) are also read by sigrok's protocol decoders,
+which must find exactly what each test sent, with no error annotation, and
+must fail on damaged copies of each trace. 56 of 56 pass; details, method and
+what the decoders found in [sigrok.md](sigrok.md).
 
 ## Gate level and sign-off
 

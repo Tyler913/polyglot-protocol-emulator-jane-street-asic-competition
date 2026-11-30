@@ -11,7 +11,9 @@ For every scenario <name>.vcd + <name>.json in the directory:
      around it; "subseq": in order with other values between them);
   2. no errors: no annotation in any error or warning class of the decoders
      used (classes whose id contains "err", "warn" or "fail"), unless the
-     scenario lists the class in "allow";
+     scenario lists the class in "allow"; an allowed class must then be
+     compared exactly by an expectation, or carry no text that reports a
+     problem (some decoders put ordinary annotations in such a class);
   3. negative control: the same check on a damaged copy of the trace (two
      edges of the bus's data line removed in the middle of the trace) must
      fail, so the judge is shown to be able to fail on this scenario.
@@ -30,6 +32,8 @@ import sys
 from pathlib import Path
 
 ERR_RE = re.compile(r"err|warn|fail", re.I)
+FRACS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)  # where the damaged copies lose a pulse
+PROBLEM_RE = re.compile(r"err|warn|fail|invalid|bad|wrong|not ok|missing|violat", re.I)
 
 
 class Judge:
@@ -121,12 +125,22 @@ def check(judge, vcd, spec):
         if not ok:
             fails.append(f"{exp['annotation']}: got {fmt(got)}, want {fmt(want)}")
     allow = set(spec.get("allow", []))
+    covered = {e["annotation"] for e in spec["expect"]}
     for d in spec["decoders"]:
         errs = [c for c in judge.classes(d["id"]) if ERR_RE.search(c) and f"{d['id']}={c}" not in allow]
         if errs:
             vals = judge.run(vcd, spec, f"{d['id']}=" + ":".join(errs))
             if vals:
                 fails.append(f"{d['id']} reported {len(vals)} error/warning annotations: {vals[:3]}")
+        # An allowed error/warning class is either compared exactly by an
+        # expectation, or may carry only texts that report no problem (some
+        # decoders put ordinary annotations in such a class)
+        for c in judge.classes(d["id"]):
+            a = f"{d['id']}={c}"
+            if ERR_RE.search(c) and a in allow and a not in covered:
+                bad = [v for v in judge.run(vcd, spec, a) if PROBLEM_RE.search(v) and not v.startswith("No ")]
+                if bad:
+                    fails.append(f"{a} reported {len(bad)} problems: {bad[:3]}")
     return fails
 
 
@@ -188,7 +202,7 @@ def main():
         wire = data_wire(spec)
         dmg = d / f"{js.stem}.damaged.vcd.tmp"
         caught = tried = 0
-        for frac in (0.25, 0.5, 0.75):
+        for frac in FRACS:
             if wire and damage(vcd, dmg, wire, frac):
                 tried += 1
                 try:

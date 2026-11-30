@@ -16,6 +16,7 @@ from cocotb.triggers import ClockCycles, Timer
 
 from lib.edges import EdgeRecorder
 from lib.pins import ui_pins
+from lib import pinrec
 from lib.soc import load, read_shared, start
 from lib.uart import UartDriver, UartMonitor, bit_cycles
 
@@ -66,6 +67,7 @@ async def test_wiegand(dut):
     await Timer(50, unit="us")
     d0.start()
     d1.start()
+    rec = pinrec.record(dut, "wiegand")
     bits = wiegand26(123, 45678)
     for b in bits:  # reader: 50 us pulses every 0.5 ms
         pins.set(b, 0)
@@ -73,6 +75,15 @@ async def test_wiegand(dut):
         pins.set(b, 1)
         await Timer(450, unit="us")
     await Timer(17, unit="ms")
+    # Outside judge: sigrok's wiegand decoder reads the 26 bits the chip sends
+    # on (and the reader model's 26 bits on the inputs); it ends a word after
+    # 4 ms without a pulse, so the recording runs on a little longer
+    if pinrec.enabled():
+        await Timer(5, unit="ms")
+    rec.save([{"id": "wiegand", "d0": "uo0", "d1": "uo1"}], [{"annotation": "wiegand=bits", "texts": [str(b) for b in bits]}],
+             downsample=100)
+    rec.save([{"id": "wiegand", "d0": "ui0", "d1": "ui1"}], [{"annotation": "wiegand=bits", "texts": [str(b) for b in bits]}],
+             downsample=100, name="wiegand_in")
     r = await read_shared(host, 0, 4)
     assert r == [123, 45678, 1, 0x600D3126], r
     pulses = sorted([(t, 0, w) for t, w in d0.pulses(0)] + [(t, 1, w) for t, w in d1.pulses(0)])
@@ -88,6 +99,7 @@ async def autobaud(dut, baud):
     bit = bit_cycles(baud)
     mon = UartMonitor(dut, lambda: (int(dut.uo_out.value) >> 1) & 1, bit)
     drv = UartDriver(dut, 0, bit)
+    rec = pinrec.record(dut, f"uart_autobaud_{baud}")
     await load(host, "uart_autobaud")
     await host.ctrl(0x01)
     await ClockCycles(dut.clk, 200)
@@ -97,6 +109,9 @@ async def autobaud(dut, baud):
     await drv.send(b"Hi!")
     await ClockCycles(dut.clk, int(25 * bit))
     mon.stop()
+    rec.save([{"id": "uart", "rx": "uo1", "tx": "ui0", "baudrate": baud}],
+             [{"annotation": "uart=rx-data", "bytes": list(b"UHi!")}, {"annotation": "uart=tx-data", "bytes": list(b"Hi!")}],
+             idle={"uo1": 1}, note="the trace starts when the firmware sets up TX, after it measured the 'U' on RX")
     fix8 = (await read_shared(host, 0, 1))[0]
     assert abs(fix8 / 256 - bit) < 0.2, f"{baud}: measured {fix8 / 256:.2f} cycles, want {bit:.2f}"
     assert not mon.errors, mon.errors

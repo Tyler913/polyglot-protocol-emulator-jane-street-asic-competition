@@ -10,6 +10,7 @@ from cocotb.triggers import ClockCycles
 
 from lib.i2c import OpenDrainBus
 from lib.onewire import OneWireMaster, crc8_maxim
+from lib import pinrec
 from lib.soc import CLK_NS, load, read_shared, start
 
 ROM = bytes([0x28, 0x5A, 0x33, 0x01, 0x80, 0x00, 0x00])
@@ -19,7 +20,11 @@ ROM = bytes([0x28, 0x5A, 0x33, 0x01, 0x80, 0x00, 0x00])
 async def test_onewire_slave(dut):
     host = await start(dut)
     bus = OpenDrainBus(dut, pins={6})
-    m = bus.add(OneWireMaster(bus, pin=6, clk_ns=CLK_NS))
+    # 10 us more than the minimum tRSTH: sigrok's onewire_link decoder ends its
+    # presence state exactly 480 us after the reset and misses a slot that
+    # starts in that sample (both timings are legal)
+    m = bus.add(OneWireMaster(bus, pin=6, clk_ns=CLK_NS, extra_rsth_us=10))
+    rec = pinrec.record(dut, "onewire_slave")
     bus.start()
     await load(host, "onewire_slave")
     await host.ctrl(0x01)
@@ -50,6 +55,14 @@ async def test_onewire_slave(dut):
     assert await m.read_bytes(9) == sp
 
     bus.stop()
+    # Outside judge: sigrok's onewire_link + onewire_network stack follows the
+    # ROM commands on the bus (master model and chip): READ ROM with the chip's
+    # ROM code, SEARCH ROM finding it, SKIP ROM, MATCH ROM
+    rom_hex = "0x" + bytes(rom)[::-1].hex()
+    rec.save([{"id": "onewire_link", "owr": "uio6"}, {"id": "onewire_network"}],
+             [{"annotation": "onewire_network=text", "match": "subseq", "texts": [
+                 "ROM command: 0x33 'Read ROM'", f"ROM: {rom_hex}", "ROM command: 0xf0 'Search ROM'", f"ROM: {rom_hex}",
+                 "ROM command: 0xcc 'Skip ROM'", "ROM command: 0x55 'Match ROM'", f"ROM: {rom_hex}"]}])
     assert not bus.errors, bus.errors[:5]
     for start_us, length_us in m.presence_us:
         assert 15 <= start_us <= 60 and 60 <= length_us <= 240, m.presence_us
