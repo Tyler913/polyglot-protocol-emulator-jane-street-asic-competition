@@ -14,7 +14,7 @@ gives:
 | 7 | EM4205/EM4305 RFID | em4305 | likely | pending | |
 | 10 | Commodore serial IEC bus | iec | likely | pending | |
 | 15 | Microwire | microwire | likely | **pass**: controller of a 93C46 x16 EEPROM (EWEN, WRITE with busy/ready polling, sequential READ, ERASE, EWDS); every edge on the timed GPIO; sigrok microwire + eeprom93xx read all 26 fields and 7 status checks | 0.22 |
-| 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | pending | |
+| 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | **pass**: controller (erase + write, readout, erase only, 10 ms programming); device model from the Siemens data sheet and sigrok sda2506 read all 9 commands and 4 data bytes | 0.25 |
 | 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
 | 23 | STM8 SWIM | swim | likely | pending | |
 | 25 | TDM audio | tdm_audio | likely | **pass**: clock master and transmitter, 4 x 16-bit slots at 48 kHz (DSP mode A); receiver model and sigrok tdm_audio read all 32 samples of 8 frames | 0.05 |
@@ -49,3 +49,11 @@ chip was missing.
 divider) and the data; engine 2 makes the frame sync, clocked by the BCLK
 pin read back inside the chip, so the two stay aligned bit for bit. Nothing
 in the chip was missing.
+
+**#18 SDA 2506-5** (`sw/examples/sda2506`, 714 bytes; `test/test_sda2506.py`;
+model `test/lib/sda2506.py`, Siemens data sheet 06.94). Timed-GPIO controller
+with D as an open-drain uio pin. sigrok's sda2506 decoder waits
+`int(2.5 * 1e6 / samplerate)` samples after a falling clock edge before it
+reads D, which equals the data sheet's 2.5 us only at a 1 MHz sample rate
+(at 100 MHz it reads at the edge itself and shifts every byte by one bit),
+so this trace is judged at 1 MHz. Nothing in the chip was missing.

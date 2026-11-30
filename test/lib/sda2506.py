@@ -11,7 +11,7 @@ Group, 06.94), not from the chip or the firmware:
 - Read: with CB = 0, CE falling starts a readout. The first F pulse after
   CE = 0 loads the word into the shift register; at its trailing edge D goes
   low impedance and shows D0, and every further pulse shifts out the next bit
-  (tDD <= 2.5 us after the falling edge; 2 us here). D is released when CE
+  (tDD <= 2.5 us after the falling edge; 1 us here). D is released when CE
   rises. D is an open-drain output.
 - Reprogram: with CB = 1, the level of D while CE falls selects erase (1:
   word set to FF) or write (0: zeros written where the shift register has
@@ -32,7 +32,7 @@ T_HIGH = (2500, 60000)
 T_LOW_MIN = 5000
 T_CE = 5000
 T_HD = 2500
-T_DD = 2000
+T_DD = 1000
 T_PROG_MIN = 10_000_000
 
 
