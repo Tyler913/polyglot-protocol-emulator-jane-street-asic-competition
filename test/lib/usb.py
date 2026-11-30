@@ -299,3 +299,33 @@ class UsbHost:
         zlp = await self.in_(addr, 0, 1)
         assert zlp == b"", f"status stage returned data {zlp.hex()}"
         await self.gap(30)
+
+
+# ---- outside judge (sigrok), see lib/pinrec.py and sigrok_check.py ----
+
+PIDS = {0xE1: "OUT", 0x69: "IN", 0xA5: "SOF", 0x2D: "SETUP", 0xC3: "DATA0", 0x4B: "DATA1",
+        0xD2: "ACK", 0x5A: "NAK", 0x1E: "STALL"}
+PACKET_CLASSES = "packet-out:packet-in:packet-sof:packet-setup:packet-data0:packet-data1:packet-ack:packet-nak:packet-stall"
+
+
+def usb_packet_text(b):
+    """sigrok usb_packet's summary of a packet, from the packet's bytes (USB 2.0 chapter 8)."""
+    name = PIDS[b[0]]
+    v = b[1] | b[2] << 8 if len(b) >= 3 else 0
+    if name == "SOF":
+        return f"SOF {v & 0x7FF}"
+    if name in ("OUT", "IN", "SETUP"):
+        return f"{name} ADDR {v & 0x7F} EP {(v >> 7) & 0xF}"
+    if name.startswith("DATA"):
+        return f"{name} [ {''.join(f'{x:02X} ' for x in b[1:-2])}]"
+    return name
+
+
+def save_usb(rec, packets, signalling="low-speed", dm="uio4", dp="uio5"):
+    """Outside judge: sigrok's usb_signalling + usb_packet stack must read every
+    packet on the bus (host and device) as the bus monitor did, with no SYNC,
+    CRC5, CRC16 or packet error."""
+    rec.save([{"id": "usb_signalling", "dp": dp, "dm": dm, "signalling": signalling},
+              {"id": "usb_packet", "signalling": signalling}],
+             [{"annotation": "usb_packet=" + PACKET_CLASSES, "texts": [usb_packet_text(p["bytes"]) for p in packets]}],
+             extra={"neg_wire": dp})

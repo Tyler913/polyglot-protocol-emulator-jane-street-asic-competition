@@ -92,7 +92,7 @@ class PinRecorder:
             self._task.cancel()
             self._task = None
 
-    def save(self, decoders, expect, note="", downsample=1, extra=None, idle=None):
+    def save(self, decoders, expect, note="", downsample=1, extra=None, idle=None, name=None, lead=0):
         """Write <PINREC>/<name>.vcd and <name>.json.
 
         decoders: sigrok -P stack as a list of dicts, e.g.
@@ -103,7 +103,9 @@ class PinRecorder:
         idle: {wire: level}. The trace starts once every listed wire is at its
             idle level: before the firmware configures a pin it holds its reset
             level (outputs low), which belongs to the chip's reset, not to the
-            protocol (e.g. a UART or DMX line that idles high)."""
+            protocol (e.g. a UART or DMX line that idles high).
+        name: save under another name (several judges of one recording).
+        lead: start this many VCD time units before that moment."""
         if not enabled():
             return
         self.stop()
@@ -122,11 +124,11 @@ class PinRecorder:
             for t, k, v in self.changes:
                 level[k] = v
                 if all(level.get(w) == lv for w, lv in idle.items()):
-                    start = t
+                    start = t - lead
                     break
         state = {}
         for t, k, v in self.changes:
-            if t > start:
+            if t > start or (lead and t == start + lead):
                 break
             state[k] = v
         lines = [f"$timescale {TIMESCALE_NS} ns $end", "$scope module chip $end"]
@@ -144,9 +146,10 @@ class PinRecorder:
             lines.append(f"{v}{ids[k]}")
         end = round(get_sim_time("ns") / TIMESCALE_NS) - start
         lines.append(f"#{max(end, (last_t or 0) + 1)}")
-        (out / f"{self.name}.vcd").write_text("\n".join(lines) + "\n")
+        name = name or self.name
+        (out / f"{name}.vcd").write_text("\n".join(lines) + "\n")
         spec = {
-            "name": self.name,
+            "name": name,
             "test": os.environ.get("COCOTB_TEST_MODULES", ""),
             "decoders": decoders,
             "expect": expect if isinstance(expect, list) else [expect],
@@ -156,7 +159,7 @@ class PinRecorder:
         }
         if extra:
             spec.update(extra)
-        (out / f"{self.name}.json").write_text(json.dumps(spec, indent=1) + "\n")
+        (out / f"{name}.json").write_text(json.dumps(spec, indent=1) + "\n")
 
 
 def record(dut, name):

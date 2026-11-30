@@ -17,9 +17,10 @@ import os
 import cocotb
 from cocotb.triggers import ClockCycles
 
+from lib import pinrec
 from lib.soc import F_CPU, load, read_shared, start, wait_irq
 from lib.uart import UartDriver, bit_cycles
-from lib.usb import UsbBus, UsbHost, UsbMonitor
+from lib.usb import UsbBus, UsbHost, UsbMonitor, save_usb
 
 BIT = F_CPU / 1_500_000
 FS_BIT = 4  # full speed at 48 MHz
@@ -37,6 +38,7 @@ async def test_usb_hid_enumeration(dut):
     host = await start(dut)
     bus = UsbBus(dut, dm=4, dp=5, bit=BIT)
     mon = UsbMonitor(bus)
+    rec = pinrec.record(dut, "usb_hid_enumeration")
     bus.start()
     await load(host, "usb_hid")
     await host.ctrl(0x01)
@@ -46,6 +48,7 @@ async def test_usb_hid_enumeration(dut):
     await h.reset(500)  # 10 us SE0 (a real host holds 10 ms; scaled for simulation)
     try:
         await enumerate_and_type(dut, h, host, bus, mon)
+        save_usb(rec, mon.packets)
     except AssertionError:
         for p in mon.packets[-12:]:
             dut._log.info(f"t={p['start']} {p['bytes'].hex()} {p['errors']}")
@@ -142,6 +145,7 @@ async def test_usb_hid_full_speed(dut):
     host = await start(dut, clk_ns=1000 / 48)
     bus = UsbBus(dut, dm=4, dp=5, bit=FS_BIT, full_speed=True)
     mon = UsbMonitor(bus, tol=1)
+    rec = pinrec.record(dut, "usb_hid_full_speed")
     bus.start()
     await load(host, "usb_hid_fs")
     await host.ctrl(0x01)
@@ -151,6 +155,7 @@ async def test_usb_hid_full_speed(dut):
     await h.reset(500)
     try:
         await enumerate_and_type(dut, h, host, bus, mon)
+        save_usb(rec, mon.packets, "full-speed")
     except AssertionError:
         for p in mon.packets[-12:]:
             dut._log.info(f"t={p['start']} {p['bytes'].hex()} {p['errors']}")

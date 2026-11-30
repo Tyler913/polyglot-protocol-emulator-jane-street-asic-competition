@@ -9,8 +9,9 @@ than 2.5 us, keep-alives, and what the firmware read."""
 
 import cocotb
 
+from lib import pinrec
 from lib.soc import F_CPU, load, read_shared, start, wait_irq
-from lib.usb import UsbBus, UsbMonitor
+from lib.usb import UsbBus, UsbMonitor, save_usb
 from lib.usb_device import UsbKeyboard
 
 BIT = F_CPU / 1_500_000
@@ -23,6 +24,7 @@ async def test_usb_ls_host(dut):
     bus = UsbBus(dut, dm=4, dp=5, bit=BIT)
     mon = UsbMonitor(bus)
     kbd = UsbKeyboard(bus, mon, REPORTS, naks=2)
+    rec = pinrec.record(dut, "usb_ls_host")
     bus.start()
     kbd.start()
     await load(host, "usb_host", [200, 1])  # 200 us reset, short recovery waits (simulation)
@@ -34,6 +36,7 @@ async def test_usb_ls_host(dut):
         kbd.stop()
         for p in mon.packets[-8:]:
             dut._log.info(f"t={p['start']} {p['bytes'].hex()} {p['errors']}")
+    save_usb(rec, mon.packets)
     assert not bus.errors, bus.errors[:5]
     assert not mon.errors, mon.errors[:5]
     assert not kbd.errors, kbd.errors[:5]
@@ -59,6 +62,7 @@ async def test_usb_fs_host(dut):
     bus = UsbBus(dut, dm=4, dp=5, bit=4, full_speed=True)
     mon = UsbMonitor(bus)
     kbd = UsbKeyboard(bus, mon, REPORTS, naks=2, rate=12e6)
+    rec = pinrec.record(dut, "usb_fs_host")
     bus.start()
     kbd.start()
     await load(host, "usb_host_fs", [200, 1])
@@ -70,6 +74,7 @@ async def test_usb_fs_host(dut):
         kbd.stop()
         for p in mon.packets[:6]:
             dut._log.info(f"t={p['start']} {p['bytes'].hex()} {p['errors']}")
+    save_usb(rec, mon.packets, "full-speed")
     assert not bus.errors, bus.errors[:5]
     assert not mon.errors, mon.errors[:5]
     assert not kbd.errors, kbd.errors[:5]
