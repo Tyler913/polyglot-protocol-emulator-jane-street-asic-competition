@@ -15,13 +15,20 @@ gives:
 | 10 | Commodore serial IEC bus | iec | likely | pending | |
 | 15 | Microwire | microwire | likely | pending | |
 | 18 | Siemens SDA 2506-5 EEPROM | sda2506 | likely | pending | |
-| 22 | Stepper motor step/dir | stepper_motor | likely | pending | |
+| 22 | Stepper motor step/dir | stepper_motor | likely | **pass**: controller, trapezoidal ramp on the timed GPIO; 65 steps exact to the cycle; driver model (A4988 timing) clean; sigrok reads 64 positions and 64 speeds | 0.03 |
 | 23 | STM8 SWIM | swim | likely | pending | |
 | 25 | TDM audio | tdm_audio | likely | pending | |
 
-Work starts after this commit. For each protocol: the peer model (from the
+Work started after this commit (09:01 UTC). Hours: wall clock from the first line of the model to the first passing run. For each protocol: the peer model (from the
 public specification) is committed first, then the firmware and the test.
 
 ## Bug fixes to the RTL after the freeze
 
 None.
+
+## Notes per protocol
+
+**#22 Stepper step/dir** (`sw/examples/stepper`, 472 bytes; `test/test_stepper.py`;
+model `test/lib/stepdir.py`). Every STEP and DIR edge is a timed-GPIO event, so
+the step intervals are exact whatever the C code does; the profile ramps the
+period from 50 us to 10 us and back. Nothing in the chip was missing.
