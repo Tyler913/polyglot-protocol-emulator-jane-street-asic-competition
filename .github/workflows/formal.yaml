@@ -26,7 +26,7 @@ jobs:
       - name: Install SymbiYosys, Yosys and ABC
         shell: bash
         run: |
-          pip install yowasp-yosys yowasp-sby
+          pip install yowasp-yosys==0.70.0.0.post1259   # includes yowasp-sby
           sudo apt-get update && sudo apt-get install -y yosys-abc
           mkdir -p $HOME/fbin
           for n in yosys yosys-smtbmc yosys-witness; do printf '#!/bin/sh\nexec yowasp-%s "$@"\n' $n > $HOME/fbin/$n; done
