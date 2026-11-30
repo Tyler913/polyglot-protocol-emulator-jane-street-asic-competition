@@ -55,3 +55,6 @@ src/_iso_*/
 src/_*/
 test/test_coremark.py
 test/sigrok_out/
+# SymbiYosys work directories
+formal/*/
+!formal/bin/

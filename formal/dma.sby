@@ -1,0 +1,16 @@
+# pg_dma channel 0: ring bounds, order, no overrun, data (unbounded, abc pdr)
+[options]
+mode prove
+aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal pg_dma.v
+read_verilog -formal dma_check.v
+prep -top dma_check
+
+[files]
+../src/pg_dma.v
+dma_check.v

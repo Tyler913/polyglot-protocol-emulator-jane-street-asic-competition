@@ -23,8 +23,12 @@ gives:
 change to the RTL. Work started after the draw commit (09:01 UTC) and the
 last protocol passed at 09:52 UTC.
 
-Work started after this commit (09:01 UTC). Hours: wall clock from the first line of the model to the first passing run. For each protocol: the peer model (from the
-public specification) is committed first, then the firmware and the test.
+Hours: wall clock from the start of the model to the first passing run.
+For each protocol the peer model, written from the cited public document,
+was committed before any firmware (see the commit times in `git log`). The
+models and the firmware were written by the same AI session, one after the
+other, not by separated writers; the sigrok decoders are the judge nobody
+here wrote.
 
 ## Bug fixes to the RTL after the freeze
 

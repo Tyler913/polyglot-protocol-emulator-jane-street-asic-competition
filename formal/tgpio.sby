@@ -1,0 +1,23 @@
+# pg_sysio timed GPIO: exact cycle, LATE (unbounded, abc pdr)
+[options]
+mode prove
+aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal pg_fifo.v pg_sysio.v
+read_verilog -formal tgpio_check.v
+prep -top tgpio_check
+flatten
+connect -set pk_now dut.now
+connect -set pk_empty dut.tg_empty
+connect -set pk_late dut.tg_late
+connect -set pk_level dut.tg_level
+connect -set pk_head dut.tg_head
+
+[files]
+../src/pg_fifo.v
+../src/pg_sysio.v
+tgpio_check.v

@@ -1,0 +1,16 @@
+# pg_fifo against a reference queue, unbounded (abc pdr)
+[options]
+mode prove
+aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal pg_fifo.v
+read_verilog -formal fifo_check.v
+prep -top fifo_check
+
+[files]
+../src/pg_fifo.v
+fifo_check.v

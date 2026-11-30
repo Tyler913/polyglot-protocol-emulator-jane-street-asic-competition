@@ -1,0 +1,17 @@
+# pg_dma channel 0, bounded: every run of 24 cycles from reset (abc bmc3)
+[options]
+mode bmc
+depth 24
+aigsmt none
+
+[engines]
+abc bmc3
+
+[script]
+read_verilog -formal pg_dma.v
+read_verilog -formal dma_check.v
+prep -top dma_check
+
+[files]
+../src/pg_dma.v
+dma_check.v

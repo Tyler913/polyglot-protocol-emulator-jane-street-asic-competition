@@ -1,0 +1,41 @@
+name: formal
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'formal/**'
+      - '.github/workflows/formal.yaml'
+  workflow_dispatch:
+concurrency:
+  group: formal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      # SymbiYosys and Yosys from PyPI (YoWASP), ABC from Ubuntu. Ubuntu's ABC
+      # (1.01) does not know "pdr -l", which SymbiYosys passes: a wrapper drops it.
+      - name: Install SymbiYosys, Yosys and ABC
+        shell: bash
+        run: |
+          pip install yowasp-yosys yowasp-sby
+          sudo apt-get update && sudo apt-get install -y yosys-abc
+          mkdir -p $HOME/fbin
+          for n in yosys yosys-smtbmc yosys-witness; do printf '#!/bin/sh\nexec yowasp-%s "$@"\n' $n > $HOME/fbin/$n; done
+          cp formal/bin/yosys-abc $HOME/fbin/
+          chmod +x $HOME/fbin/*
+          echo "$HOME/fbin" >> $GITHUB_PATH
+
+      # Every proof on the RTL (must pass) and on its mutants (must fail). The
+      # bounded proofs run to depth 12 here; formal/README.md gives the full
+      # depths, run locally.
+      - name: Proofs and mutants
+        run: python3 formal/run.py --depth 12 --jobs 4

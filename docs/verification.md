@@ -106,14 +106,46 @@ Independent models catch mistakes in both the RTL and the test itself. Examples 
 - Measured limits, written down instead of hidden: 10BASE-T receive tolerates +/-5 ns of independent jitter per edge at 50 MHz and +/-8 ns at 60 MHz (IEEE 802.3 allows +/-13.5 ns at a receiver, most of it slow cable ISI); a first run at +/-13.5 ns failed, which is how the bound was found. One CPU serves both directions in `eth_ping`, so a frame that arrives while a reply is being sent overflows the RX FIFO.
 - Test-side bugs (the RTL was right): a DALI model that updated the wired-AND bus only while it was not busy itself, a PS/2 host model that sent the next byte before the keyboard had answered the previous one, a CEC model that required EOM on a frame the initiator rightly abandoned after a missing ACK, an I2C controller model that released SDA for START, an EEPROM model that took a repeated START's SCL rise for a data bit, a 1-Wire model that took its own presence release for a reset.
 
+## Formal checks (`formal/`)
+
+SymbiYosys checks, each written from the block's specification with every
+input free ([formal/README.md](../formal/README.md)):
+
+- the FIFO (every FIFO of the chip) equals a reference queue *(formal, unbounded)*;
+- the bus fabric gives the CPU, the host port and the DMA one coherent
+  memory: every read returns what was written, every SRAM write is exactly
+  one master's request *(formal, unbounded)*;
+- the timed GPIO lands an event in the cycle NOW == T, only on its mask,
+  without LATE, and a late event at once with LATE *(formal, every input
+  sequence of 80 cycles from reset)*;
+- a DMA ring stays in bounds, keeps order, never overruns, and moves each
+  word unchanged *(formal, 24 cycles from reset)*.
+
+Every proof fails on deliberately broken copies of the RTL (17 mutants),
+and every scenario the properties depend on is shown reachable
+(`python3 formal/run.py`; CI job `formal` at reduced depth). Findings: the
+host port is held off by back-to-back CPU stores (one cycle each), not
+"at most two cycles" as `pg_ahb.v`'s comment says; harmless, since a host
+byte takes at least 64 cycles. An event must be pushed at least 2 cycles
+before its time T to land exactly at T.
+
+## Held-out protocols
+
+After the RTL freeze, eight protocols were drawn by a public random beacon
+from a pool of 26 fixed beforehand (Atmel PDI, EM4305 RFID, Commodore IEC,
+Microwire, SDA 2506, step/dir, STM8 SWIM, TDM audio) and written in C on the
+frozen chip, each judged by a model written first from its document and by
+sigrok: 8 of 8 pass, none needed a change to the RTL
+([heldout/RESULTS.md](heldout/RESULTS.md)) *(RTL simulation)*.
+
 ## Outside judges (sigrok)
 
-The pin traces of 56 scenarios (UART, SPI, I2C, SMBus, SD over SPI, DMX512,
+The pin traces of 66 scenarios (UART, SPI, I2C, SMBus, SD over SPI, DMX512,
 1-Wire master and device, WS2812, MDIO, CAN 2.0A/B, JTAG, SWD, USB low- and
 full-speed device and host, USB PD, S/PDIF, I2S, MIDI, Wiegand, CEC, DALI, LIN,
-Modbus RTU, DHT22, NEC infrared) are also read by sigrok's protocol decoders,
+Modbus RTU, DHT22, NEC infrared, S.BUS, CRSF and the eight held-out protocols) are also read by sigrok's protocol decoders,
 which must find exactly what each test sent, with no error annotation, and
-must fail on damaged copies of each trace. 56 of 56 pass; details, method and
+must fail on damaged copies of each trace. 66 of 66 pass; details, method and
 what the decoders found in [sigrok.md](sigrok.md).
 
 ## Gate level and sign-off

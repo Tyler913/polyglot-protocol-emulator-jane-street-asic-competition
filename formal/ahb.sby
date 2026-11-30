@@ -1,0 +1,20 @@
+# pg_ahb: one coherent memory for CPU, host and DMA (unbounded, abc pdr)
+[options]
+mode prove
+aigsmt none
+
+[engines]
+abc pdr
+
+[script]
+read_verilog -formal pg_ahb.v
+read_verilog -formal ahb_check.v
+prep -top ahb_check
+flatten
+connect -set pk_wr_now dut.wr_now
+connect -set pk_host_go dut.host_go
+connect -set pk_dma_go dut.dma_go
+
+[files]
+../src/pg_ahb.v
+ahb_check.v

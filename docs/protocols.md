@@ -89,6 +89,21 @@ Size = code + initialized data in bytes (GCC 15, `-Os`, matching `test/firmware/
 | NEC and RC-5 infrared | receiver | `ir_rx` | 746 | capture timestamps, decoded in C with +/- 25 % tolerance | `test_ir_rx` |
 | Quadrature encoder (x4) | counter | `quadrature` | 168 | GPIO polling, edges every 0.5 us | `test_gpio_protocols` |
 
+## Held-out protocols (drawn after the RTL freeze, 2026-11-30)
+
+Eight protocols drawn at random from a pool fixed before the freeze, then written in C on the frozen chip; each model was written from the cited document before the firmware, and sigrok's decoder judges each trace ([heldout/](heldout/README.md), [heldout/RESULTS.md](heldout/RESULTS.md)).
+
+| Protocol | Roles | Program | Size | How it is made | Test (model) |
+|---|---|---|---|---|---|
+| Atmel ATxmega PDI | programmer | `pdi` | 731 | engine as a synchronous port (PDI_CLK out, 12-bit 8E2 frames), open-drain data shared with the device; C hunts the answer's start bit after the guard time | `test_pdi` (XMEGA AU manual) |
+| EM4205/EM4305 RFID, 125 kHz | reader | `em4305` | 1166 | engine 3 makes the carrier (one bit per half period) with the field stops; RF/64 Manchester answers sampled in C while the carrier runs | `test_em4305` (EM AN604010) |
+| Commodore serial bus (IEC) | computer (controller, talker and listener) | `iec` | 1006 | C on three open-collector pins: ATN commands, EOI, turnaround | `test_iec` (Butterfield, Compute! 1985) |
+| Microwire (93C46 x16 EEPROM) | controller | `microwire` | 790 | timed GPIO for CS/SK/DI, DO read 500 ns after SK rises; busy/ready polling | `test_microwire` (Microchip 93C46 data sheet) |
+| Siemens SDA 2506-5 EEPROM | controller | `sda2506` | 714 | timed GPIO, open-drain data, LSB-first control words, 10 ms programming | `test_sda2506` (Siemens data sheet) |
+| Stepper motor step/dir | controller | `stepper` | 472 | timed GPIO: trapezoidal ramp, every step exact to the cycle | `test_stepper` (A4988 timing) |
+| STM8 SWIM | host | `swim` | 941 | timed-GPIO pulse widths on an open-drain pin; the target's bits by edge capture | `test_swim` (ST UM0470) |
+| TDM audio (4 x 16 bit, 48 kHz) | clock master, transmitter | `tdm` | 292 | engine 0 makes BCLK and the data, engine 2 the frame sync clocked by BCLK | `test_tdm` (codec DSP mode A) |
+
 ## Several at once
 
 | What | Program | Test |

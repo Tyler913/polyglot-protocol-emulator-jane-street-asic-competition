@@ -1,0 +1,11 @@
+#!/bin/sh
+# Ubuntu 24.04's ABC (1.01) has no "pdr -l", which recent SymbiYosys passes:
+# drop it and run the real yosys-abc ($ABC, default /usr/bin/yosys-abc).
+ABC=${ABC:-/usr/bin/yosys-abc}
+n=0
+for a in "$@"; do
+  n=$((n+1))
+  set -- "$@" "$(printf '%s' "$a" | sed 's/pdr -v -l/pdr -v/')"
+done
+shift $n
+exec "$ABC" "$@"
