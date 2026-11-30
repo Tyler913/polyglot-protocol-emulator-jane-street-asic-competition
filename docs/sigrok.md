@@ -45,6 +45,7 @@ simulation)*:
 | can_receiver_ack | can | 30 | PASS | 9/9 fail |
 | can_send_ack | can | 7 | PASS | 9/9 fail |
 | cec | cec | 17 | PASS | 9/9 fail |
+| crsf_fc | uart | 168 | PASS | 9/9 fail |
 | dali | dali | 6 | PASS | 2/9 fail |
 | dali_bus | dali | 7 | PASS | 3/9 fail |
 | dht22 | am230x | 9 | PASS | 9/9 fail |
@@ -67,6 +68,7 @@ simulation)*:
 | onewire_read_rom | onewire_link+onewire_network | 4 | PASS | 9/9 fail |
 | onewire_slave | onewire_link+onewire_network | 7 | PASS | 6/9 fail |
 | ps2_host | ps2 | 0 | SKIP | - |
+| sbus_encode | uart | 50 | PASS | 9/9 fail |
 | sd_spi | spi+sdcard_spi | 10 | PASS | 1/9 fail |
 | smbus_pec | i2c | 19 | PASS | 7/9 fail |
 | spdif_receive_48k | spdif | 61 | PASS | 9/9 fail |
@@ -97,7 +99,7 @@ simulation)*:
 | wiegand_in | wiegand | 26 | PASS | 9/9 fail |
 | ws2812_chain | rgb_led_ws281x | 4 | PASS | 9/9 fail |
 
-56 of 56 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
+58 of 58 scenarios pass, 1 skipped; sigrok-cli 0.7.2, libsigrokdecode 0.5.3/6:1:2.
 
 ## What the decoders found
 

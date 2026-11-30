@@ -14,6 +14,7 @@ from cocotb.triggers import ClockCycles
 from lib import sbus
 from lib.pins import bit, ui_pins
 from lib.serial import SerialRx, SerialTx
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 
 
@@ -58,6 +59,7 @@ async def test_sbus_encode(dut):
     flags = 0x08
     params = [1, 2] + [0] * 6 + [ch[2 * k] | (ch[2 * k + 1] << 16) for k in range(8)] + [flags]
     rx = SerialRx(dut, lambda: bit(dut.uo_out, 0), sbus.BIT_CYCLES, sbus.FMT)
+    rec = pinrec.record(dut, "sbus_encode")
     rx.start()
     await load(host, "sbus", params)
     await host.ctrl(0x01)
@@ -65,6 +67,10 @@ async def test_sbus_encode(dut):
     await wait_irq(dut, 0, timeout=1_000_000)
     await ClockCycles(dut.clk, 2_000)
     rx.stop()
+    # Outside judge: sigrok's uart decoder (inverted, 100 kbaud, even parity)
+    # reads both frames byte for byte, parity included
+    rec.save([{"id": "uart", "rx": "uo0", "baudrate": 100000, "parity": "even", "invert_rx": "yes"}],
+             [{"annotation": "uart=rx-data", "bytes": list(sbus.encode(ch, flags)) * 2}])
     assert not rx.errors, rx.errors[:5]
     vals = rx.values
     assert len(vals) == 50, f"{len(vals)} bytes"

@@ -14,6 +14,7 @@ from cocotb.triggers import ClockCycles
 from lib import crsf
 from lib.pins import bit, ui_pins
 from lib.serial import SerialRx, SerialTx
+from lib import pinrec
 from lib.soc import load, read_shared, start, wait_irq
 
 PERIOD = 100_000  # 2 ms
@@ -30,6 +31,7 @@ async def test_crsf_fc(dut):
               crsf.rc_channels(rc[1]), crsf.link_stats(85, 97), crsf.rc_channels(rc[2])]
     tx = SerialTx(dut, ui_pins(dut), 1, crsf.BIT_CYCLES, crsf.FMT)
     rx = SerialRx(dut, lambda: bit(dut.uo_out, 1), crsf.BIT_CYCLES, crsf.FMT)
+    rec = pinrec.record(dut, "crsf_fc")
     rx.start()
     await load(host, "crsf", [3, 168, 125, 64])       # 16.8 V, 12.5 A, 64 %
     await host.ctrl(0x01)
@@ -41,6 +43,13 @@ async def test_crsf_fc(dut):
     await wait_irq(dut, 0, timeout=100_000)
     await ClockCycles(dut.clk, 20_000)
     rx.stop()
+    # Outside judge: sigrok's uart decoder at 420 kbaud reads every byte of the
+    # receiver's frames (ui[1]) and the chip's battery telemetry (uo[1]),
+    # built here from the CRSF frame format (lib/crsf.py)
+    tele = [b for k in range(3) for b in crsf.frame(0x08, [0, 168, 0, 125, 0, 0, k + 1, 64])]
+    rec.save([{"id": "uart", "rx": "uo1", "tx": "ui1", "baudrate": 420000}],
+             [{"annotation": "uart=tx-data", "bytes": [b for fr in frames for b in fr]},
+              {"annotation": "uart=rx-data", "bytes": tele}], idle={"uo1": 1})
     assert not rx.errors, rx.errors[:5]
     res = await read_shared(host, 0, 60)
     assert res[4] == 0x600D0008, hex(res[4])
